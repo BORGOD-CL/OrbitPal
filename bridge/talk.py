@@ -1,0 +1,164 @@
+"""Local USB watch bridge. Raw audio exists only in memory and is not logged."""
+import argparse,base64,datetime,json,os,subprocess,sys,time
+from pathlib import Path
+from serial.tools.list_ports import comports
+import serial
+from watch_usb import frame
+from serial_push import encode_usb
+from weather7 import Weather
+HERE=Path(__file__).resolve().parent
+def incomplete(text,seconds):
+    units=sum(c.isalnum() for c in text)
+    return units==0 or (seconds>=1.45 and units<=2) or (seconds>=3 and units<seconds*1.15)
+
+class Speech:
+    def __init__(self):
+        self.model=None
+        self.reason='empty'
+        self.native=HERE/'LocalSpeech'
+    def transcribe(self,pcm):
+        import numpy as np
+        self.reason='quiet'
+        v=np.frombuffer(pcm,dtype='<i2').astype('float32')/32768
+        if v.size<4000:return ''
+        v-=v.mean()
+        if np.sqrt(np.mean(v*v))<.00035:return ''
+        seconds=v.size/16000
+        # Button clicks can dominate the peak. Normalize by speech-level percentiles.
+        scale=max(.003,float(np.percentile(np.abs(v),99.7)))
+        v=np.clip(v*min(65,.70/scale),-.99,.99)
+        v=np.pad(v,(3200,8000))
+        print("Audio seconds",round(seconds,2),flush=True)
+        first=""
+        self.reason='empty'
+        if self.native.is_file():
+            try:
+                r=subprocess.run([str(self.native)],input=(v*32767).astype('<i2').tobytes(),
+                                 stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=9)
+                text=' '.join(r.stdout.decode().split())
+                if r.returncode==0 and text:
+                    print('ASR macOS chars',len(text),flush=True)
+                    if not incomplete(text,seconds):return text
+                    first=text
+                    self.reason='short'
+            except (OSError,subprocess.TimeoutExpired,UnicodeError):pass
+        if self.model is None:
+            if os.getenv('WATCH_INSTALL_FALLBACK')=='1':
+                import importlib.util,shutil
+                if not all(importlib.util.find_spec(k) for k in ('faster_whisper','opencc')):
+                    cmd=['uv','pip','install','--python',sys.executable] if shutil.which('uv') else [sys.executable,'-m','pip','install']
+                    subprocess.run(cmd+['-r',str(HERE/'requirements-voice.txt')],check=True,timeout=300)
+            from faster_whisper import WhisperModel
+            from opencc import OpenCC
+            self.cc=OpenCC("t2s")
+            self.model=WhisperModel('base',device="cpu",compute_type="int8",local_files_only=os.getenv("WATCH_INSTALL_FALLBACK")!="1",cpu_threads=4)
+        print('ASR Whisper',flush=True)
+        parts,_=self.model.transcribe(v,beam_size=5,vad_filter=not first,condition_on_previous_text=False,
+              language='zh' if any('一'<=c<='鿿' for c in first) else None,
+              vad_parameters={'min_silence_duration_ms':600,'min_speech_duration_ms':120})
+        candidate=self.cc.convert(' '.join(''.join(p.text for p in parts if p.no_speech_prob<.72).split()))
+        print('ASR Whisper chars',len(candidate),flush=True)
+        if incomplete(candidate,seconds):
+            if first or candidate:self.reason='short'
+            return ''
+        return candidate
+class Audio:
+    def __init__(self):
+        self.size=0;self.data=bytearray()
+    def feed(self,line):
+        if line.startswith(b'PTT '):
+            self.size=int(line.split()[1])*2
+            self.data.clear()
+            if not 8000<=self.size<=640000:raise ValueError('audio length')
+        elif line.startswith(b'@'):
+            chunk=base64.b64decode(line[1:],validate=True)
+            if not self.size or len(self.data)+len(chunk)>self.size:raise ValueError('packet overrun')
+            self.data.extend(chunk)
+        elif line==b'PTT_END':
+            if not self.size or len(self.data)!=self.size:raise ValueError('truncated audio')
+            return self.data
+def listen(port,platform,speech,read_stats,wx):
+    seq=0;next_push=0;week=None;target=None;pending='ready';buf=b'';record=None;timeout=0
+    def close_target():
+        nonlocal target,record
+        if target:
+            try:target.stdin.close()
+            except (BrokenPipeError,ValueError):pass
+            try:target.wait(1)
+            except subprocess.TimeoutExpired:target.kill();target.wait()
+        target=None;record=None
+    try:
+        while True:
+            now=time.monotonic()
+            if record and now>timeout:close_target();pending='packet';next_push=0
+            if now>=next_push:
+                seq+=1
+                msg=frame(platform,read_stats(),seq);msg['ptt']=pending
+                if wx.payload and week!=wx.payload:wx.attach(msg)
+                b=encode_usb(msg)
+                if port.write(b)!=len(b):raise OSError("short write")
+                next_push=now+3;pending='ready'
+            raw=port.read(max(1,min(port.in_waiting,8192)))
+            if not raw:continue
+            buf+=raw
+            if len(buf)>65536:raise OSError('line overflow')
+            while b'\n' in buf:
+                line,buf=buf.split(b'\n',1);line=line.strip()
+                if line.startswith(b'BSI '):
+                    if not line.startswith(b'BSI '+platform.encode()+b' '):raise RuntimeError('firmware mismatch')
+                    if 'wx7' in msg and (' wx='+msg['wx7'].split(',')[1]+' ').encode() in line:week=msg['wx7']
+                    if seq==1 and b' before=' in line:
+                        import re
+                        stats={k:int(v) for k,v in re.findall(r'(\w+)=(-?\d+)',line.decode('ascii',errors='ignore'))}
+                        before=stats.get('before',0)
+                        print("On reconnect", {k:stats.get(k) for k in ('up','reset','bat','mv','chg','naps','secs','errs')},
+                              "clock offset seconds",before-stats.get('epoch',before) if before>=1704067200 else 'unknown',flush=True)
+                    if seq<=3 or seq%120==0:print("watch connected",platform,"weather saved",bool(week),flush=True)
+                if line.startswith(b'MIC_TIMING ') and record:
+                    print(line[:64].decode('ascii',errors='ignore'),flush=True)
+                if line==b'PTT_BEGIN':
+                    close_target();record=Audio();timeout=now+32
+                    target=subprocess.Popen([str(HERE/'VoiceDraft'),platform],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+                elif line==b'PTT_CANCEL':close_target()
+                elif record and line.startswith((b'PTT ',b'@',b'PTT_END')):
+                    try:
+                        pending="packet"
+                        pcm=record.feed(line)
+                        if pcm is None:pending="ready";continue
+                        pending="engine"
+                        text=speech.transcribe(pcm)
+                        if text:
+                            reply,_=target.communicate(text+'\n',timeout=5)
+                            target=None
+                            pending=reply.strip() if reply.strip() in ('inserted','copied') else 'empty'
+                        else:pending=speech.reason
+                        del pcm,text
+                    except Exception as exc:
+                        print("Voice failure",pending,type(exc).__name__,flush=True)
+                    print("Voice status",pending,flush=True)
+                    close_target();next_push=0
+    finally:close_target()
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument('platform',choices=['qoder','codex'])
+    ap.add_argument('--serial',help='USB serial number to follow across reconnects')
+    args=ap.parse_args()
+    if not (HERE/'VoiceDraft').is_file():sys.exit('Compile VoiceDraft.swift first')
+    if args.platform=='codex':
+        from codex_local import Counter
+        stats=Counter(Path.home()/'.codex/sessions').scan
+    else:
+        from qoder_local import HooksState,start_hooks_server,sample
+        hooks=HooksState();server=start_hooks_server(hooks)
+        stats=lambda:sample(hooks)
+    speech=Speech();wx=Weather()
+    print('Local ASR ready',flush=True)
+    while True:
+        devices=[p for p in comports() if p.vid==0x303a and 'ESP32-S3-DevKitC' in (p.description or '') and (not args.serial or p.serial_number==args.serial)]
+        if len(devices)==1:
+            try:
+                with serial.Serial(devices[0].device,115200,timeout=.05,write_timeout=1,exclusive=True) as port:
+                    listen(port,args.platform,speech,stats,wx)
+            except (OSError,serial.SerialException) as ex:print(type(ex).__name__,flush=True)
+        time.sleep(2)
+if __name__=="__main__":main()

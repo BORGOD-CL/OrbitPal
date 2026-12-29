@@ -1,0 +1,2 @@
+Microphone initialization uses ES7210 register settings derived from Espressif esp-adf, esp_codec_dev/device/es7210/es7210.c. Copyright 2023 Espressif Systems (Shanghai) CO LTD. Apache License 2.0. The code here was adapted for Arduino Wire, ESP-IDF standard I2S and local push-to-talk.
+Font subsets are based on Noto Sans SC. See OFL.txt.

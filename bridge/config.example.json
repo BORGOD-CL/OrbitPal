@@ -1,0 +1,8 @@
+{
+  "token": "change-me-random",
+  "owner": "BSI",
+  "serial": "BSI-2027-000",
+  "city": "hangzhou",
+  "push_interval": 5.0,
+  "poll_interval": 10.0
+}
