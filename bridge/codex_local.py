@@ -11,6 +11,7 @@ class Counter:
         self.offsets={}
         self.running={}
         self.done={}
+        self.fail_until={}
     def scan(self):
         now=dt.datetime.now(TZ)
         day=now.date()
@@ -21,7 +22,8 @@ class Counter:
             if path not in self.offsets:continue
             self.read(path,day)
         active=sum(1 for path in self.running if path.exists() and time.time()-path.stat().st_mtime<900)
-        return dict(state="running" if active else "idle",active=min(active,8),done=min(self.done.get(day,0),65535))
+        self.fail_until={p:t for p,t in self.fail_until.items() if t>time.time()}
+        return dict(state="error" if self.fail_until else "running" if active else "idle",active=min(active,8),done=min(self.done.get(day,0),65535))
     def read(self,path,day):
         try:
             size=path.stat().st_size
@@ -39,6 +41,9 @@ class Counter:
                     match=HEADER.match(header)
                     if match:
                         stamp,kind=match.groups()
+                        self.fail_until.pop(path,None)
+                        if kind==b'task_failed':
+                            self.fail_until[path]=dt.datetime.fromisoformat(stamp.decode().replace('Z','+00:00')).timestamp()+12
                         if kind==b'task_started': self.running[path]=True
                         else:
                             self.running.pop(path,None)

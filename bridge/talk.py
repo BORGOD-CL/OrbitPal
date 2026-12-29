@@ -77,10 +77,57 @@ class Audio:
         elif line==b'PTT_END':
             if not self.size or len(self.data)!=self.size:raise ValueError('truncated audio')
             return self.data
-def listen(port,platform,speech,read_stats,wx):
+def monitor(read_stats):
+    """Report aggregate changes only, never session labels or identifiers."""
+    previous=None
+    def read():
+        nonlocal previous
+        stats=read_stats()
+        key=(stats['state'],stats.get('active',0),stats.get('done'),stats.get('failed'))
+        if key!=previous:
+            print('Agent state=%s active=%d done=%s failed=%s'%key,flush=True)
+            previous=key
+        return stats
+    return read
+
+def with_review(read,hooks):
+    def sample():
+        data=read()
+        if hooks.snapshot()[0]=='awaiting':
+            return dict(data,state='awaiting')
+        return data
+    return sample
+
+class CompletionTone:
+    def __init__(self):
+        self.previous=None
+        self.last={}
+
+    def update(self,stats,now,blocked):
+        previous=self.previous
+        state=stats['state']
+        self.previous=(state,stats.get('done'),now)
+        if blocked or previous is None or now-previous[2]>8:
+            return None
+        cue=None
+        if state!=previous[0] and state in ('awaiting','error'):
+            cue='review' if state=='awaiting' else 'failed'
+        elif state=='idle' and previous[0] in ('running','awaiting') and previous[1] is not None and stats.get('done',0)>previous[1]:
+            cue='ding'
+        if cue is None or now-self.last.get(cue,-100)<10:
+            return None
+        self.last[cue]=now
+        return cue
+
+def listen(port,platform,speech,read_stats,wx,chime=False,native=False):
+    import select
+    tone=CompletionTone()
+    capable=False
+    in_native=False
     seq=0;next_push=0;week=None;target=None;pending='ready';buf=b'';record=None;timeout=0
     def close_target():
-        nonlocal target,record
+        nonlocal target,record,in_native
+        in_native=False
         if target:
             try:target.stdin.close()
             except (BrokenPipeError,ValueError):pass
@@ -93,7 +140,12 @@ def listen(port,platform,speech,read_stats,wx):
             if record and now>timeout:close_target();pending='packet';next_push=0
             if now>=next_push:
                 seq+=1
-                msg=frame(platform,read_stats(),seq);msg['ptt']=pending
+                stats=read_stats()
+                if chime:
+                    cue=tone.update(stats,now,record is not None or pending!='ready')
+                    if cue and (platform=='codex' or cue=='ding'):
+                        pending=cue
+                msg=frame(platform,stats,seq);msg['ptt']=pending
                 if wx.payload and week!=wx.payload:wx.attach(msg)
                 b=encode_usb(msg)
                 if port.write(b)!=len(b):raise OSError("short write")
@@ -116,9 +168,30 @@ def listen(port,platform,speech,read_stats,wx):
                     if seq<=3 or seq%120==0:print("watch connected",platform,"weather saved",bool(week),flush=True)
                 if line.startswith(b'MIC_TIMING ') and record:
                     print(line[:64].decode('ascii',errors='ignore'),flush=True)
+                if line==b'NATIVE_CAP':
+                    capable=True
                 if line==b'PTT_BEGIN':
                     close_target();record=Audio();timeout=now+32
-                    target=subprocess.Popen([str(HERE/'VoiceDraft'),platform],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+                    attempt=native and capable and platform=='codex'
+                    capable=False
+                    args=[str(HERE/'VoiceDraft')]+(['--native'] if attempt else [])+[platform]
+                    target=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+                    if attempt:
+                        if not select.select([target.stdout],[],[],1.5)[0]:
+                            close_target();pending='manual';next_push=0
+                        elif target.stdout.readline().strip()=='native':
+                            in_native=True
+                            pending='native';next_push=0
+                elif in_native and line in (b'NATIVE_END',b'NATIVE_CANCEL',b'PTT_CANCEL',b'PTT_END'):
+                    finish=line==b'NATIVE_END'
+                    try:
+                        status,_=target.communicate('finish\n' if finish else 'cancel\n',timeout=2)
+                        pending='ready' if status.strip()=='closed' else 'manual'
+                    except (OSError,subprocess.TimeoutExpired):
+                        pending='manual'
+                    close_target();next_push=0
+                elif in_native:
+                    continue
                 elif line==b'PTT_CANCEL':close_target()
                 elif record and line.startswith((b'PTT ',b'@',b'PTT_END')):
                     try:
@@ -144,17 +217,32 @@ def main():
     ap.add_argument('--serial',help='USB serial number to follow across reconnects')
     ap.add_argument('--clipboard-only',action='store_true',
                     help='Copy local dictation without inserting it into an editor')
+    ap.add_argument('--status',action='store_true',help='Log only aggregate task state transitions')
+    ap.add_argument('--chime',action=argparse.BooleanOptionalAction,default=None,
+                    help='Request task cues. On by default for Codex. Device preferences take precedence.')
+    ap.add_argument('--codex-hooks',action='store_true',help='Receive optional local permission events')
+    ap.add_argument('--native-dictation',action='store_true',help='Opt in to Codex dictation via enabled Accessibility controls')
     args=ap.parse_args()
+    if args.chime is None:args.chime=args.platform=='codex'
+    if args.native_dictation and (args.platform!='codex' or args.clipboard_only):
+        ap.error('Native dictation requires Codex without --clipboard-only')
     if args.clipboard_only:
         os.environ['ORBITPAL_CLIPBOARD_ONLY']='1'
     if not (HERE/'VoiceDraft').is_file():sys.exit('Compile VoiceDraft.swift first')
     if args.platform=='codex':
         from codex_local import Counter
         stats=Counter(Path.home()/'.codex/sessions').scan
+        if args.codex_hooks:
+            from frame import HooksState
+            from hooks_server import start_hooks_server
+            hooks=HooksState()
+            server=start_hooks_server(hooks,18789)
+            stats=with_review(stats,hooks)
     else:
         from qoder_local import HooksState,start_hooks_server,sample
         hooks=HooksState();server=start_hooks_server(hooks)
         stats=lambda:sample(hooks)
+    if args.status:stats=monitor(stats)
     speech=Speech();wx=Weather()
     print('Local ASR ready',flush=True)
     while True:
@@ -162,7 +250,7 @@ def main():
         if len(devices)==1:
             try:
                 with serial.Serial(devices[0].device,115200,timeout=.05,write_timeout=1,exclusive=True) as port:
-                    listen(port,args.platform,speech,stats,wx)
+                    listen(port,args.platform,speech,stats,wx,args.chime,args.native_dictation)
             except (OSError,serial.SerialException) as ex:print(type(ex).__name__,flush=True)
         time.sleep(2)
 if __name__=="__main__":main()

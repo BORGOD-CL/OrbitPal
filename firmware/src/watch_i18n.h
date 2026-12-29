@@ -18,7 +18,7 @@ inline void bind(lv_obj_t* label,const char* zh){
     static const Copy dict[]={
         {"上滑返回主页","Swipe up for Home"},{"← 主页","← Home"},
         {"设置","Settings"},{"离线校时","Set clock"},{"点击设置","Edit"},{"电池省电","Battery saver"},{"时钟来源","Clock source"},{"累计浅睡","Light sleep"},{"电池状态","Battery"},
-        {"皮肤","Character"},
+        {"皮肤","Character"},{"声音","Sounds"},{"USB 常亮","USB always on"},{"电池常亮 >20%","Battery on >20%"},
         {"待机动画","Idle animation"},
         {"新年模式","Countdown"},
         {"呼吸黄提醒","Pulse on review"},

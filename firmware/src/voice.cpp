@@ -6,6 +6,7 @@
 #include <esp_heap_caps.h>
 #include <mbedtls/base64.h>
 #include "voice.h"
+#include "chime.h"
 #include "pin_config.h"
 #include "debug_io.h"
 #include "watch_i18n.h"
@@ -16,7 +17,7 @@ void watchStreamStart(int16_t*);
 void watchStreamPublish(unsigned);
 unsigned watchStreamPosition();
 namespace {
-static bool live=false;
+static bool live=false,nativeRequested=false;
 constexpr unsigned rate=16000,limit=rate*20;
 static i2s_chan_handle_t rx=nullptr;
 static int16_t* pcm=nullptr;
@@ -89,6 +90,7 @@ static bool upload(){
 }
 }
 void voiceInit(){
+    pinMode(PA,OUTPUT);digitalWrite(PA,LOW);
     panel=lv_obj_create(lv_layer_top());
     lv_obj_set_size(panel,410,410);lv_obj_center(panel);
     lv_obj_set_style_bg_color(panel,lv_color_hex(0x10161a),0);
@@ -112,9 +114,35 @@ void voiceInit(){
 }
 bool voiceBusy(){return on||!lv_obj_has_flag(panel,LV_OBJ_FLAG_HIDDEN);}
 bool voiceRecording(){return on;}
+bool previewCue(Cue cue){
+    static uint32_t last=0;
+    if(voiceBusy() || watchStreaming() || !settingsGet().volume || (last && millis()-last<450))return false;
+    last=millis();
+    return playChime(true,cue);
+}
 void voiceHost(const char* action){
     if(!strcmp(action,"ready")){ready=true;lastHost=millis();}
+    if(on && !live && !strcmp(action,"native"))nativeRequested=true;
     if(on)return;
+    if(!strcmp(action,"ding") || !strcmp(action,"review") || !strcmp(action,"failed") || !strcmp(action,"spkcheck")){
+        Cue cue=!strcmp(action,"review")?Cue::Review:!strcmp(action,"failed")?Cue::Failure:Cue::Done;
+        bool audible=strcmp(action,"spkcheck")!=0;
+        time_t now=time(nullptr);struct tm tm={};
+        int hour=now>=1704067200 && localtime_r(&now,&tm)?tm.tm_hour:-1;
+        if(audible && !soundAllowed(settingsGet(),cue,hour,false,voiceBusy() || watchStreaming())){
+            DBG_PRINTLN("SPEAKER suppressed");
+            return;
+        }
+        static uint32_t last[3]={};
+        auto& stamp=last[unsigned(cue)];
+        if(!voiceBusy() && !watchStreaming() && (!stamp || millis()-stamp>5000)){
+            stamp=millis();
+            bool ok=playChime(audible,cue);
+            DBG_PRINT("SPEAKER ok=%d audible=%d\n",ok,audible);
+        }
+        return;
+    }
+    if(!strcmp(action,"manual"))show("Check Codex","Stop dictation on Mac",3500);
     if(!strcmp(action,"inserted"))show(trWatch("Draft ready","已填入草稿"),trWatch("Review on Mac","在电脑确认"),1800);
     if(!strcmp(action,"copied"))show(trWatch("Copied","已复制"),trWatch("Paste on Mac","在电脑粘贴"),2200);
     if(!strcmp(action,"quiet"))show(trWatch("Too quiet","音量太低"),trWatch("Move closer","请靠近麦克风"),3400);
@@ -139,6 +167,7 @@ void voiceHost(const char* action){
     }
 }
 void voiceStart(){
+    nativeRequested=false;
     live=watchStreaming();
     if(!live && (!ready || millis()-lastHost>12000 || !dbgOn())){
         show(trWatch("Voice unavailable","语音未连接"),trWatch("Start Mac bridge","启动电脑桥接"),1800);return;
@@ -147,7 +176,7 @@ void voiceStart(){
     if(!pcm||!beginMic()){clearAudio();show("Mic error","ES7210",1800);return;}
     on=true;show(trWatch("Listening","正在聆听"),trWatch("PWR cancels","按电源键取消"),21000);
     if(live){watchStreamStart(pcm);lv_label_set_text(detail,"USB MIC   /   LIVE");}
-    else DBG_PRINTLN("PTT_BEGIN");
+    else {DBG_PRINTLN("NATIVE_CAP");DBG_PRINTLN("PTT_BEGIN");}
 }
 void voiceTick(bool held,bool cancel){
     if(!on){
@@ -167,6 +196,13 @@ void voiceTick(bool held,bool cancel){
             int v=stereo[i];pcm[samples++]=v;peak=max(peak,abs(v));
         }
     }
+    if(nativeRequested && !live && held && !cancel && watchStreaming()){
+        live=true;
+        samples=0;
+        watchStreamStart(pcm);
+        lv_label_set_text(detail,"USB MIC   /   LIVE");
+        DBG_PRINTLN("NATIVE_LIVE");
+    }
     if(live)watchStreamPublish(samples);
     if(cancel||(live?!watchStreaming():!dbgOn())||(!held && millis()-released>=150)||samples>=limit||millis()-started>=20500){
         released=0;
@@ -175,13 +211,26 @@ void voiceTick(bool held,bool cancel){
         if(live){
             uint32_t t=millis();
             while(!cancel && watchStreaming() && samples>=1024 && watchStreamPosition()+16<=samples && millis()-t<200)delay(1);
+            if(nativeRequested){
+                if(cancel || !watchStreaming())DBG_PRINTLN("NATIVE_CANCEL");
+                else DBG_PRINTLN("NATIVE_END");
+            }
             watchStreamStart(nullptr);live=false;show("USB MIC","Stopped",900);
+        }else if(nativeRequested){
+            DBG_PRINTLN("NATIVE_CANCEL");
+            show("USB MIC","Not connected",1800);
         }else if(cancel||!dbgOn()||samples<rate/4){
             DBG_PRINTLN("PTT_CANCEL");
             show(trWatch("Cancelled","已取消"),"",950);
         }else{
             show(trWatch("Transcribing","正在转写"),"Mac",25000);lv_timer_handler();
             if(!upload())show("USB error","Retry",3000);
+            else if(!held && !watchStreaming()){
+                time_t now=time(nullptr);struct tm tm={};
+                int hour=now>=1704067200 && localtime_r(&now,&tm)?tm.tm_hour:-1;
+                if(soundAllowed(settingsGet(),Cue::Recorded,hour,false,false))
+                    playChime(true,Cue::Recorded);
+            }
         }
         clearAudio();return;
     }

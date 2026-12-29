@@ -55,6 +55,16 @@ A tiny AMOLED desk companion for Codex & Qoder.
 
 <br clear="all">
 
+### Codex 桌面模式
+
+<p align="center">
+<img src="docs/zh_settings.png" width="31%" alt="独立的 USB 与电池常亮开关">
+<img src="docs/zh_sounds.png" width="31%" alt="声音与夜间静音设置">
+<img src="docs/en_sounds.png" width="31%" alt="English sound preferences">
+</p>
+
+USB 供电默认常亮，电池常亮可单独开启。完成是上行双音，等待确认是有停顿的同音，失败是下行三音。默认夜间静音。等待确认需额外配置 Hook。[查看声音设置及接入条件](docs/ENGINEERING.md#desktop)
+
 <a id="design"></a>
 ## 02　从桌面会话到一圈状态灯
 
@@ -123,7 +133,7 @@ bash bridge/start-mac.sh codex
 - **想调试音频**　[开发手册](docs/ENGINEERING.md)记录了 ES7210 每 16 帧丢 14 帧的排查过程，以及为何应先回听原始录音。
 - **想跟踪进度**　[版本记录](CHANGELOG.md) · [协作规范](CONTRIBUTING.md) · [问题反馈](https://github.com/BORGOD-CL/OrbitPal/issues)
 
-双固件已完成本地构建。两款模拟器各通过 48 次滑动回归，桥接测试通过 50 项。下一步关注 Qoder 实际事件、前台语音快捷键及电池长测。模拟结果不能推算实际续航。
+本轮仅验收 Codex。该版本模拟器通过 48 次滑动回归，桥接测试通过 58 项。详见[听写与提示音](docs/ENGINEERING.md#desktop)。模拟结果不能推算实际续航。
 
 ---
 

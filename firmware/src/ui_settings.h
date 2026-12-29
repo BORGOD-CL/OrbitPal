@@ -11,3 +11,5 @@ void settingsSetWifiPortalCb(void (*cb)());
 void settingsToggleLanguage();
 
 void settingsEditClock();
+
+void settingsSounds();

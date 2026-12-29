@@ -195,11 +195,12 @@ void loop() {
         const time_t priorClock=time(nullptr);
         if (f.generated_at[0]) syncTime(f.generated_at);
         if(f.wx7[0])calendarWeather(f.wx7);
-        if(got==LINK_USB && f.voice[0])voiceHost(f.voice);
+        if(got==LINK_USB && f.voice[0] && (!sleeping || !strcmp(f.voice,"ready")))voiceHost(f.voice);
         if(!voiceBusy() && got==LINK_USB && f.test_view[0]){
             const char *v=f.test_view;
             testWake=millis();
             if(!strcmp(v,"home")) goHome();
+            else if(!strcmp(v,"sounds"))settingsSounds();
             else if(!strcmp(v,"editclock"))settingsEditClock();
             else if(!strcmp(v,"screenoff")){sleeping=true;displaySetSleep(true);displaySetBrightness(0);testWake=millis()-400;}
             else if(!strcmp(v,"messages") && lv_screen_active()==dialScreen)dialMessages();
@@ -214,6 +215,9 @@ void loop() {
                 WATCH_KEY,(unsigned)f.frame_id,(int)f.state,calendarSavedDay(),displayFrames(),touchReady(),powerOnline(),
                 (unsigned)ESP.getFreeHeap(),(unsigned)ESP.getFreePsram(),(unsigned)millis(),settingsGet().chinese,
                 standbyActive()?4:settingsActive()?5:coachActive()?6:dialPage(),calendarCelebrating(),battery,plugged,clockProbe(),esp_reset_reason(),settingsGet().standby_wait_s,settingsGet().screen_off_s,settingsGet().standby_anim,(long long)time(nullptr),(long long)savedClock(),sleeping,settingsGet().eco,napCount(),napSeconds(),napErrors(),(int)powerBattVoltageMv(),powerCharging(),clockLabel(),(long long)priorClock);
+        DBG_PRINT("DISPLAY usb=%d battery=%d keep=%d volume=%d alerts=%d quiet=%d\n",
+            settingsGet().usbAlways,settingsGet().batteryAlways,keepDisplayOn(settingsGet(),plugged,battery),
+            settingsGet().volume,settingsGet().alerts,settingsGet().quietNight);
         }
         if (f.has_meta) metaSet(f.meta_owner, f.meta_serial, f.meta_fw);
         metaSetTeam(f.team, f.team_count);
@@ -300,13 +304,20 @@ void loop() {
     if(!pr)swiped=false;
     prevPr = pr;
     // 电源策略：待机动画关 → 等待期满直接息屏；息屏中触摸唤醒
+    const bool always=keepDisplayOn(settingsGet(),plugged,battery);
+    static bool wasAlways=false;
+    if(wasAlways && !always && !sleeping)testWake=now;
+    wasAlways=always;
+    if(always && !manualSleep && !sleeping && !standbyActive() && !newyearPreviewActive()
+       && lv_screen_active()!=dialScreen && min(now-displayRawTouchMs(),now-testWake)>=uint32_t(settingsGet().standby_wait_s)*1000){
+        goHome();testWake=now;
+    }
     PolicyAction act = policyNext(settingsGet(), standbyActive(), sleeping,
                                   newyearPreviewActive() ? 0 : min(now - displayRawTouchMs(), now - testWake),
-                                  standbyActive() ? now - standbyEnterMs : 0);
-    if(manualSleep)act=POL_NONE;
+                                  standbyActive() ? now - standbyEnterMs : 0,always,manualSleep);
     if (act == POL_STANDBY) { if(newyearScreenActive()){newyearExitToDial();dialHome();} standbyEnterMs = now; standbyShow(); }
     else if (act == POL_SLEEP) { if(standbyActive())standbyHide();sleeping = true; displaySetSleep(true); displaySetBrightness(0); }
-    else if (act == POL_WAKE) { sleeping = false; displaySetSleep(false); displaySetBrightness(settingsGet().brightness); }
+    else if (act == POL_WAKE) { if(standbyActive())standbyHide();sleeping = false; displaySetSleep(false); displaySetBrightness(settingsGet().brightness); }
     if (standbyActive() && touchMs > standbyEnterMs) standbyHide();
     if (now - lastTickMs >= 1000) {
         lastTickMs = now;

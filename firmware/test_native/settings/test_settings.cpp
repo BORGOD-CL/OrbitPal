@@ -1,3 +1,4 @@
+#include <initializer_list>
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -5,6 +6,7 @@
 #include <unistd.h>
 #include "settings_store.h"
 #include "power_policy.h"
+#include "sound_policy.h"
 
 static char path[64];
 
@@ -48,6 +50,38 @@ int run_settings_tests() {
     settingsLoad();
     Settings c = settingsGet();
     assert(!c.chinese);
+    assert(c.volume==2 && c.alerts==7 && c.quietNight && c.usbAlways && !c.batteryAlways);
+    Settings alt=c;
+    alt.volume=1;alt.alerts=5;alt.quietNight=false;alt.usbAlways=false;alt.batteryAlways=true;
+    settingsSet(alt);settingsLoad();
+    auto persisted=settingsGet();
+    assert(persisted.volume==1 && persisted.alerts==5 && !persisted.quietNight);
+    assert(!persisted.usbAlways && persisted.batteryAlways);
+    assert(keepDisplayOn(c,true,-1) && !keepDisplayOn(c,false,100));
+    assert(!keepDisplayOn(alt,true,90) && keepDisplayOn(alt,false,21));
+    assert(!keepDisplayOn(alt,false,20) && !keepDisplayOn(alt,false,-1));
+    assert(policyNext(c,false,false,3600000,0,true)==POL_NONE);
+    assert(policyNext(c,true,false,3600000,3500000,true)==POL_WAKE);
+    assert(policyNext(c,false,true,3600000,0,true)==POL_WAKE);
+    assert(policyNext(c,false,true,0,0,true,true)==POL_NONE);
+    for(int h=-1;h<24;h++)for(int i=0;i<3;++i){
+        assert(soundAllowed(c,Cue(i),h,false,false)==(h>=8&&h<22));
+        assert(!soundAllowed(c,Cue(i),h,true,false));
+        assert(!soundAllowed(c,Cue(i),h,false,true));
+        assert(soundAllowed(alt,Cue(i),h,false,false)==(i!=1));
+    }
+    alt.volume=0;
+    assert(!soundAllowed(alt,Cue::Done,12,false,false));
+    auto done=motif(Cue::Done),ask=motif(Cue::Review),fail=motif(Cue::Failure);
+    assert(done.hz[0]<done.hz[1] && done.gap==0);
+    assert(ask.hz[0]==ask.hz[1] && ask.gap>=1600);
+    assert(fail.count==3 && fail.hz[0]>fail.hz[1] && fail.hz[1]>fail.hz[2]);
+    assert(!soundAllowed(c,Cue::Recorded,12,false,false));
+    for(auto m:{done,ask,fail,motif(Cue::Recorded)}){
+        assert(m.samples()%128==0 && m.sample(-1)==0 && m.sample(m.samples())==0);
+        for(int j=0;j<m.samples();j++)assert(abs(m.sample(j))<=2400);
+    }
+    puts("PASS volume, quiet hours, display gates, NVS migration");
     assert(c.brightness <= 100 && c.standby_wait_s == 60 && c.screen_off_s == 300);
     { FILE* f = fopen(path, "w"); fputs("1,1,1,0,0,60,300", f); fclose(f); }
     settingsLoad();

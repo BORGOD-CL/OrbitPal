@@ -21,6 +21,8 @@
 
 LV_FONT_DECLARE(font_cjk_16)
 LV_FONT_DECLARE(font_cjk_24)
+#include "ui_sounds.h"
+void settingsSounds(){SoundPage::show();}
 
 static const char* FW_VERSION = "0.6.0";
 static const char* DEVICE_SERIAL = "BSI-2027-000";  // V3 meta 到位后由桥接/配置覆盖
@@ -84,6 +86,8 @@ static void switchCb(lv_event_t* e) {
     if (field == 0) s.standby_anim = on;
     else if (field == 1) s.newyear = on;
     else if(field==3)s.eco=on;
+    else if(field==4)s.usbAlways=on;
+    else if(field==5)s.batteryAlways=on;
     else if (field == 2) {
         s.breath = on;
         dialRefreshState();
@@ -143,7 +147,7 @@ void settingsToggleLanguage(){
     Settings s=settingsGet();
     s.chinese=!s.chinese;
     settingsSet(s);
-    WatchText::refresh();
+    WatchText::refresh();SoundPage::refreshSummary();
     lv_label_set_text(langVal,trWatch("English","中文"));
     dialRefreshState();
     settingsSetLink(dialLinkText());
@@ -293,6 +297,19 @@ void settingsInit() {
     langVal=rowValue(r,trWatch("English","中文"));
     lv_obj_set_style_text_color(langVal,lv_color_hex(0xffd675),0);
     lv_obj_add_event_cb(r,languageClick,LV_EVENT_CLICKED,nullptr);
+#ifdef WATCH_CODEX
+    r=row(cont,"声音",false);
+    SoundPage::summary=rowValue(r,"");
+    lv_obj_add_event_cb(r,[](lv_event_t*){settingsSounds();},LV_EVENT_CLICKED,nullptr);
+#endif
+    for(int i=0;i<2;i++){
+        auto line=row(cont,i?"电池常亮 >20%":"USB 常亮",false);
+        auto sw=lv_switch_create(line);
+        lv_obj_set_size(sw,60,34);
+        lv_obj_align(sw,LV_ALIGN_RIGHT_MID,0,0);
+        if(i?s.batteryAlways:s.usbAlways)lv_obj_add_state(sw,LV_STATE_CHECKED);
+        lv_obj_add_event_cb(sw,switchCb,LV_EVENT_VALUE_CHANGED,(void*)(intptr_t)(4+i));
+    }
     r = row(cont, "皮肤", false);
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(r, skinCb, LV_EVENT_CLICKED, nullptr);
@@ -386,7 +403,7 @@ void settingsRefreshValues() {
     lv_label_set_text(offVal, b);
     lv_label_set_text(skinVal, themeGet(themeCurrent())->name);
     const Meta& m = metaGet();
-    lv_label_set_text(fwVal, "0.13-dev");
+    lv_label_set_text(fwVal, "0.14-dev");SoundPage::refreshSummary();
 #ifdef ARDUINO
     int pct=powerBattPercent();
     if(pct>=0)lv_label_set_text_fmt(batVal,"%d%%  %dmV",pct,(int)powerBattVoltageMv());
@@ -419,4 +436,4 @@ void settingsHide() {
     settingsRefreshValues();
     dialApplyTheme(themeCurrent());
 }
-bool settingsActive() { return lv_screen_active() == scr || (editor && lv_screen_active()==editor); }
+bool settingsActive() { return lv_screen_active() == scr || lv_screen_active()==SoundPage::screen || (editor && lv_screen_active()==editor); }

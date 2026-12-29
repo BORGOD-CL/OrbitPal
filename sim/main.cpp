@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
         for(int lang=0;lang<2;lang++){
             auto prefix=lang?"zh_":"en_";
             if(lang)settingsToggleLanguage();
-            settingsShow();refresh(30);shoot(prefix,"settings");settingsScrollTo(320);refresh(8);shoot(prefix,"power");settingsEditClock();refresh(8);shoot(prefix,"clock");settingsShow();settingsScrollTo(0);refresh(24);
+            settingsShow();refresh(30);shoot(prefix,"settings");settingsSounds();refresh(10);shoot(prefix,"sounds");settingsShow();settingsScrollTo(320);refresh(8);shoot(prefix,"power");settingsEditClock();refresh(8);shoot(prefix,"clock");settingsShow();settingsScrollTo(0);refresh(24);
             auto pointer=lv_indev_create();
             lv_indev_set_type(pointer,LV_INDEV_TYPE_POINTER);
             static int y;
@@ -141,6 +141,34 @@ int main(int argc, char** argv) {
             if(settingsActive()){fprintf(stderr,"tap failed\n");exit(2);}
             lv_indev_delete(pointer);
             puts("settings swipe and tap passed");
+#ifdef WATCH_CODEX
+            static int tx=0,ty=0;static bool pressed=false;
+            auto tester=lv_indev_create();
+            lv_indev_set_type(tester,LV_INDEV_TYPE_POINTER);
+            lv_indev_set_read_cb(tester,[](lv_indev_t*,lv_indev_data_t* data){
+                data->point.x=tx;data->point.y=ty;
+                data->state=pressed?LV_INDEV_STATE_PRESSED:LV_INDEV_STATE_RELEASED;
+            });
+            auto click=[](int x,int y){tx=x;ty=y;pressed=true;refresh(5);pressed=false;refresh(12);};
+            settingsShow();settingsScrollTo(0);refresh(35);
+            click(346,244);click(346,304);
+            if(settingsGet().usbAlways || !settingsGet().batteryAlways){fprintf(stderr,"Display toggles failed\n");exit(2);}
+            click(346,244);click(346,304);
+            click(233,184);refresh(12);
+            click(122,109);
+            if(settingsGet().volume!=0){fprintf(stderr,"Mute failed\n");exit(2);}
+            click(233,109);
+            if(settingsGet().volume!=1){fprintf(stderr,"Soft failed\n");exit(2);}
+            click(344,109);
+            for(int i=0;i<5;i++)click(352,158+i*48);
+            if(settingsGet().alerts!=8 || settingsGet().quietNight){fprintf(stderr,"Alert switches failed\n");exit(2);}
+            for(int i=0;i<5;i++)click(352,158+i*48);
+            if(settingsGet().volume!=2 || settingsGet().alerts!=7 || !settingsGet().quietNight){fprintf(stderr,"Sound restore failed\n");exit(2);}
+            click(233,403);refresh(20);click(233,400);
+            if(settingsActive()){fprintf(stderr,"Return from sounds failed\n");exit(2);}
+            lv_indev_delete(tester);
+            puts("Display, sound and return taps passed");
+#endif
             coachShow(0);refresh(30);shoot(prefix,"guide");coachHide();
             dialApplyTheme(0);dialSetState(ST_OFFLINE);refresh(24);shoot(prefix,"offline");
             uint8_t sessions[]={QS_RUNNING,QS_RUNNING};

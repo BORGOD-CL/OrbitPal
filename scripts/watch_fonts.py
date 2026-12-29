@@ -9,7 +9,7 @@ src=root/'firmware/src'
 union=root/'scripts/font_generated_union.txt'
 chars=set(union.read_text().strip())|set(chr(i) for i in range(32,127))
 needed=set("°，概览任务语言系统未连接检查电脑查看日志定时失败空闲在线等待确认当前运行用时分钟同步激活长按切换表盘角色今日离线请向左右滑动返回个人设置显示锁定请求")
-for p in [*src.glob('*.cpp'),*src.glob('watch_*.h')]:
+for p in [*src.glob('*.cpp'),*src.glob('watch_*.h'),*src.glob('ui_*.h')]:
     for literal in re.findall(r'"([^"\n]*)"',p.read_text()):
         needed.update(c for c in literal if '\u4e00'<=c<='\u9fff')
 chars.update(needed)
