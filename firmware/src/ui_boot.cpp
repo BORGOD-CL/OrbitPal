@@ -44,7 +44,7 @@ void bootInit() {
     lv_obj_remove_flag(scr, LV_OBJ_FLAG_CLICKABLE);
 
     static lv_image_dsc_t duckDsc;
-    const PackEntry* de = assetsFind("Orbit0");
+    const PackEntry* de = assetsFind("qdaya");
     duck = lv_image_create(scr);
     if (de && assetsPersistent(de)) {
         assetsFrameDscPtr(de, 0, assetsPersistent(de), &duckDsc);

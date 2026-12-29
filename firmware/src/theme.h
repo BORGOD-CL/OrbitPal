@@ -9,7 +9,7 @@ struct Theme {
 };
 
 void themeNvsInstall();  // Arduino 侧注入 Preferences backend（theme_nvs.cpp）
-void themeInit();        // 注册默认 Orbit0主题 + 读持久化选择
+void themeInit();        // 注册默认 Q达鸭主题 + 读持久化选择
 int themeCount();
 const Theme* themeGet(int i);
 int themeCurrent();

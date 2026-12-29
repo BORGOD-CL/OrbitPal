@@ -1,20 +1,93 @@
-# Agent Dial · ESP32-S3
+<div align="center">
 
-微雪 **ESP32-S3-Touch-AMOLED-1.75C** 桌面助手。一个代码库生成 Codex 和 Qoder 两个独立固件。每次只运行一个版本，换平台需重刷应用并切换 Mac 桥接参数。
+# OrbitPal
 
-![Codex 演示首页](docs/home.png) ![Qoder 演示首页](docs/qoder.png)
+**抬眼看进度，按住说一句。**
 
-以上为模拟器数据。分享版使用 Orbit 示例角色和虚拟昵称，保留主题槽位、动画帧布局和交互。仓库不含礼物版原图、录音、设备镜像或个人配置。
+A tiny AMOLED desk companion for Codex & Qoder.
 
-| 想做什么 | 从哪里开始 |
-|---|---|
-| 首次上手 | 下方本地测试和双固件构建 |
-| 接线、供电、分区、换板 | [硬件与配置](docs/BOARD.md) |
-| 调语音、任务、主题、滑动 | [开发手册与排障](docs/ENGINEERING.md) |
-| 查 RTC 证据和断电边界 | [离线计时、实测记录与后续计划](docs/OFFLINE-0.13.md) |
-| 改代码、验收、回退 | [协作规范](CONTRIBUTING.md) · [版本记录](CHANGELOG.md) |
+[![Tests](https://github.com/BORGOD-CL/OrbitPal/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/BORGOD-CL/OrbitPal/actions/workflows/test.yml)
+![Hardware](https://img.shields.io/badge/ESP32--S3-466%C3%97466-72dfc0?style=flat-square)
+![UI](https://img.shields.io/badge/LVGL-9.2.2-67b7ff?style=flat-square)
+![Status](https://img.shields.io/badge/access-public_reference-ffce55?style=flat-square)
 
-## 不接开发板也能跑
+<img src="docs/en_idle3.png" width="24%" alt="Q 达鸭待机">
+<img src="docs/home.png" width="34%" alt="Codex 运行中">
+<img src="docs/qoder.png" width="24%" alt="Qoder 中文主页">
+
+[界面与交互](#experience)　·　[设计与架构](#design)　·　[无板运行](#start)　·　[硬件手册](docs/BOARD.md)　·　[使用说明](RIGHTS.md)
+
+</div>
+
+写代码时，你可能只想知道 Agent 还在跑吗，今天完成了多少任务，现在能不能离开电脑。OrbitPal 把这些信息放到一块 **1.75 英寸圆屏**上。手边有话要补充时，按住 BOOT 就能用板载麦克风输入。
+
+项目基于微雪 **ESP32-S3-Touch-AMOLED-1.75C**。同一套界面生成两款独立固件，分别适配 Codex 和 Qoder。当前主机端以 macOS 为主。下图均来自 LVGL 模拟器，使用示例任务、天气和昵称。
+
+<a id="experience"></a>
+## 01　四个页面，一次只回答一个问题
+
+| 今日概览 | 主页 | Agent 任务 | 日历与天气 |
+|:---:|:---:|:---:|:---:|
+| ![今天完成多少](docs/zh_today.png) | ![现在几点](docs/home.png) | ![几个任务在执行](docs/en_tasks.png) | ![天气与节日](docs/zh_week0.png) |
+| 今天完成多少 | 现在什么状态 | 还有几个在跑 | 离下个节日多久 |
+
+左右滑动在四页间循环。主页上滑看消息，下滑进设置。设置列表到底后再上滑返回。默认英文，支持中文。
+
+**角色跟着你选的主页走。** 新设备默认 Q 达鸭，长按主页选择其他 Agent。切换信息页会保留角色，下次启动沿用已保存的选择。
+
+<p align="center">
+<img src="docs/en_s4r1.png" width="13%" alt="大富翁">
+<img src="docs/en_s4r2.png" width="13%" alt="蔡小包">
+<img src="docs/en_s4r3.png" width="13%" alt="娜美">
+<img src="docs/en_s4r4.png" width="13%" alt="BSI-曦">
+<img src="docs/en_s4r5.png" width="13%" alt="预小助">
+<img src="docs/en_s4r6.png" width="13%" alt="章小鱼">
+<img src="docs/en_s4r7.png" width="13%" alt="flops">
+</p>
+
+<img align="right" src="docs/en_party14.png" width="168" alt="烟花与示例昵称">
+
+**一个藏在日期里的彩蛋**
+
+双击倒计时，烟花会沿圆屏升起，昵称依次滚动。公开版本只带 Demo 昵称。跨过元旦后，日历会继续倒数到春节等假期。
+
+天气默认杭州，联机一次缓存七天。离线时按日期查找，过期后提示更新。
+
+<br clear="all">
+
+<a id="design"></a>
+## 02　从桌面会话到一圈状态灯
+
+圆屏中央留给时间和角色，外圈表示状态，底部只放连接方式、完成数和分页位置。颜色之外保留文字，离线、待机和任务运行时都能直接读懂。
+
+```mermaid
+flowchart LR
+  subgraph Host["Mac · 会话与输入"]
+    A["Codex / Qoder"] --> B["Python 桥接"]
+    W["七日天气"] --> B
+    D["本地转写草稿"] --> E["用户确认"]
+  end
+  subgraph Board["ESP32-S3 · 显示与交互"]
+    F["帧解析"] --> G["LVGL 页面"]
+    H["时钟 · 电量 · 触摸"] --> G
+    M["BOOT + ES7210"]
+  end
+  B -->|USB CDC| F
+  M -->|USB 麦克风| A
+  M -->|CDC 录音| D
+  S["SDL 模拟数据"] -.-> G
+```
+
+| 设计选择 | 主要取舍 | 阅读入口 |
+|---|---|---|
+| 两个固件，共用 UI | 编译时选择平台，换平台要重刷应用 | [构建配置](firmware/platformio.ini) |
+| USB 复合设备 | 同线传状态和语音，区分实时麦克风与本地转写 | [录音](firmware/src/voice.cpp) · [Mac 桥接](bridge/talk.py) |
+| 主题单独分区 | 头像常驻，动画复用缓冲，升级应用可保留资源 | [加载器](firmware/src/assets_pack.cpp) · [主题表](firmware/src/theme.cpp) |
+| 电池走时 | 浅睡保留时钟，完全失电后需校时，长时漂移待测 | [原理图与 RTC 调查](docs/OFFLINE-0.13.md) |
+
+<a id="start"></a>
+## 03　先跑模拟器
+
 
 推荐 macOS、Python 3.12、Clang、PlatformIO Core 6、CMake、Ninja、SDL2。以下命令从仓库根目录执行。首次拉取依赖需要网络。
 
@@ -23,14 +96,14 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r bridge/requirements.txt platformio
 bash test-local.sh
-python scripts/demo_assets.py
+python scripts/prepare_assets.py
 pio pkg install -d firmware -e watch
 bash scripts/test_sim.sh
 ```
 
-示例包只需生成一次，已有文件会拒绝覆盖。模拟器对两个版本分别测试截断包和正常滑动，截图在 build/screens-OFF（Qoder）和 build/screens-ON（Codex）。模拟时钟与任务均为固定样本。
+脚本校验内置主题包的 SHA-256，遇到不同的本地资源会停止。模拟器对两个版本分别测试截断包和正常滑动，截图在 build/screens-OFF（Qoder）和 build/screens-ON（Codex）。模拟时钟与任务均为固定样本。
 
-## 构建和连接
+## 04　构建和连接
 
 ```bash
 pio run -d firmware -e watch -e codex
@@ -41,8 +114,15 @@ bash bridge/start-mac.sh codex
 
 产物在 firmware/.pio/build/ 下各环境的 firmware.bin。上面的构建不会烧录。桥接脚本会安装 Python 依赖并编译 Swift 工具，语音降级可能下载模型。一次只让一个进程占用串口。首次适配请先读[数据与授权边界](docs/ENGINEERING.md)。
 
-## 操作
+## 05　开发者地图
 
-默认英文，可切中文。左右滑查看今日概览、主页、Agent 任务和日历天气。长按主页选主题，上滑看消息，下滑进设置，设置列表到底后再上滑退出。双击倒计时触发烟花和昵称。按住 BOOT 说话，短按 PWR 息屏。跨入 2027 年后切换节日倒计时。杭州天气按日期缓存七天，过期日期不复用。
+- **想换板**　先看[引脚和分区](docs/BOARD.md)。1.75C 与非 C 版的时钟配置需要分别核对。
+- **想接入其他 Agent**　从[主机数据帧](bridge/watch_usb.py)和[设备解析器](firmware/src/frame_parse.cpp)开始。先用匿名测试夹具验证多会话，再接真实事件。
+- **想调试音频**　[开发手册](docs/ENGINEERING.md)记录了 ES7210 每 16 帧丢 14 帧的排查过程，以及为何应先回听原始录音。
+- **想跟踪进度**　[版本记录](CHANGELOG.md) · [协作规范](CONTRIBUTING.md) · [问题反馈](https://github.com/BORGOD-CL/OrbitPal/issues)
 
-本仓库按私有协作管理。第三方授权见 [NOTICE](firmware/NOTICE)、[Apache 2.0](firmware/LICENSE-APACHE)、[OFL](firmware/OFL.txt) 和 stb 源文件内声明。未为整个项目授予公开再分发许可。
+双固件已完成本地构建。两款模拟器各通过 48 次滑动回归，桥接测试通过 46 项。下一步关注 Qoder 实际事件、前台语音快捷键及电池长测。模拟结果不能推算实际续航。
+
+---
+
+**公开供参考，暂未授予开源许可。** 角色美术、品牌与第三方组件按各自权利范围处理。详见[使用说明](RIGHTS.md)。

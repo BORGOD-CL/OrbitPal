@@ -7,14 +7,14 @@ static int cur = 0;
 void themeInit() {
     count = 0;
     static const Theme themes[] = {
-        {"Orbit0",   0xFFD966, "Orbit0"},
-        {"Orbit1",  0xFFD966, "Orbit1"},     // 主色近白回退鸭黄
-        {"Orbit2",  0xFFD966, "Orbit2"},   // 主色过暗回退
-        {"Orbit3",    0xFFD966, "Orbit3"},         // 主色过暗回退
-        {"Orbit4",  0x91C5A3, "Orbit4"},
-        {"Orbit5",  0xF5DFB9, "Orbit5"},
-        {"Orbit6",  0xFFD966, "Orbit6"},  // 主色近白回退
-        {"Orbit7",   0x20587F, "Orbit7"},
+        {"Q达鸭",   0xFFD966, "qdaya"},
+        {"大富翁",  0xFFD966, "dafuweng"},     // 主色近白回退鸭黄
+        {"蔡小包",  0xFFD966, "caixiaobao"},   // 主色过暗回退
+        {"娜美",    0xFFD966, "nami"},         // 主色过暗回退
+        {"BSI-曦",  0x91C5A3, "bsi-xi"},
+        {"预小助",  0xF5DFB9, "yuxiaozhu"},
+        {"章小鱼",  0xFFD966, "zhangxiaoyu"},  // 主色近白回退
+        {"flops",   0x20587F, "flops"},
     };
     for (unsigned i = 0; i < sizeof(themes) / sizeof(themes[0]); i++)
         reg[count++] = &themes[i];
