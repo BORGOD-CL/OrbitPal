@@ -55,6 +55,16 @@ A tiny AMOLED desk companion for Codex & Qoder.
 
 <br clear="all">
 
+### Codex 任务中心
+
+<p align="center">
+<img src="docs/zh_tasks.png" width="31%" alt="并行任务与各自用时">
+<img src="docs/en_pinned.png" width="31%" alt="关注 Desktop 会话">
+<img src="docs/zh_finished.png" width="31%" alt="主页完成提醒">
+</p>
+
+主页左滑，一屏查看三个会话。轻点任务卡，回到主页就能看到关注的会话和计时。点 More 循环翻页，主页上滑查看最近四条更新。示例图里的短名称来自模拟数据。默认只显示本机分配的会话编号。[设置本地短名称和理解计时](docs/ENGINEERING.md#tasks)
+
 ### Codex 桌面模式
 
 <p align="center">
@@ -133,7 +143,7 @@ bash bridge/start-mac.sh codex
 - **想调试音频**　[开发手册](docs/ENGINEERING.md)记录了 ES7210 每 16 帧丢 14 帧的排查过程，以及为何应先回听原始录音。
 - **想跟踪进度**　[版本记录](CHANGELOG.md) · [协作规范](CONTRIBUTING.md) · [问题反馈](https://github.com/BORGOD-CL/OrbitPal/issues)
 
-本轮仅验收 Codex。该版本模拟器通过 48 次滑动回归，桥接测试通过 58 项。详见[听写与提示音](docs/ENGINEERING.md#desktop)。模拟结果不能推算实际续航。
+本轮仅验收 Codex。该版本模拟器通过 48 次滑动回归，桥接测试通过 62 项。详见[听写与提示音](docs/ENGINEERING.md#desktop)。模拟结果不能推算实际续航。
 
 ---
 

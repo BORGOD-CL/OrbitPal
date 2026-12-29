@@ -15,5 +15,17 @@ int main(){
             if(f.valid)assert(f.state==i&&f.frame_id==723&&f.today_done==7&&f.session_count==1);
         }
     }
+    TaskList list;
+    assert(parseTasks(R"("1,R,50,API;2,W,150,;3,C,359999,Demo_12")",list));
+    assert(list.count==3 && list.items[1].seconds==150 && list.index(2)==1);
+    for(auto bad: {R"("1,R,50,A;1,R,30,B")",R"("0,D,1,")",R"("1,X,2,")",
+                   R"("2,R,360000,A")",R"("1,R,5,1234567890123")",R"("1,R,5,A;")",R"("1,R,5,A)"}){
+        assert(!parseTasks(bad,list));
+        assert(list.count==3);
+    }
+#ifdef WATCH_CODEX
+    auto c=parseFrame(R"({"tasks":"2,R,7,Test","codex":{"state":"running"}})");
+    assert(c.valid && c.tasks.present && c.tasks.items[0].id==2);
+#endif
     puts(WATCH_TITLE " OK");
 }

@@ -3,6 +3,9 @@
 void dialInit();
 void dialBattery(int pct,bool plugged,bool charging);
 void dialMessages();
+void dialTasks(const TaskList& list,bool reset=false,bool completed=false);
+unsigned dialPinned();
+unsigned dialUnread();
 void dialSetSessions(uint8_t count, const uint8_t* states);
 void dialSetState(QState s);
 void dialSetCron(uint8_t fail);

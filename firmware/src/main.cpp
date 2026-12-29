@@ -189,6 +189,10 @@ void loop() {
 #ifdef QW_DEBUG
         DBG_PRINT("[dbg] frame ok state=%d id=%u\n", (int)f.state, f.frame_id);
 #endif
+#ifdef WATCH_CODEX
+        bool newBridge=!everFrame || f.frame_id<=last.frame_id || got!=LINK_USB || !last.tasks.present;
+        bool moreDone=f.today_done>last.today_done;
+#endif
         last = f;
         lastFrameMs = millis();
         everFrame = true;
@@ -219,9 +223,15 @@ void loop() {
             settingsGet().usbAlways,settingsGet().batteryAlways,keepDisplayOn(settingsGet(),plugged,battery),
             settingsGet().volume,settingsGet().alerts,settingsGet().quietNight);
         }
+#ifdef WATCH_CODEX
+        DBG_PRINT("TASKS count=%u pin=%u unread=%u\n",f.tasks.count,dialPinned(),dialUnread());
+#endif
         if (f.has_meta) metaSet(f.meta_owner, f.meta_serial, f.meta_fw);
         metaSetTeam(f.team, f.team_count);
         dialSetCron(f.cron_fail);
+#ifdef WATCH_CODEX
+        dialTasks(f.tasks,newBridge,moreDone);
+#endif
         dialSetDone(f.today_done);
         bool sessChanged = f.session_count != shownSessCount ||
                            memcmp(f.session_states, shownSessStates, f.session_count) != 0;
@@ -289,14 +299,15 @@ void loop() {
     bool onDial = lv_screen_active()==dialScreen && !sleeping;  // 已开设置/墙/待机不叠 tap
     if (pr && !prevPr) { pressStart = now; longFired = !onDial; }
     if (!pr && prevPr && onDial && !swiped && !longFired && now - pressStart < 250) {
-        if (dialUndoActive()) { dialUndoApply(); tapCount = 0; }  // 撤销窗内单击=撤销
+        if(dialPage()==1)tapCount=0;
+        else if (dialUndoActive()) { dialUndoApply(); tapCount = 0; }  // 撤销窗内单击=撤销
         else {
             if (now - firstTapMs > 600) { tapCount = 1; firstTapMs = now; }
             else tapCount++;
             if (tapCount >= 3) { tapCount = 0; settingsShow(); }
         }
     }
-    if (pr && !swiped && !longFired && now - pressStart >= 1000 && onDial) {
+    if (pr && !swiped && !longFired && now - pressStart >= 1000 && onDial && dialPage()!=1) {
         longFired = true;
         tapCount = 0;
         themeWallShowFrom(0);  // 入口栈：P0 长按进→返回回 P0

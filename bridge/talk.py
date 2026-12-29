@@ -222,6 +222,7 @@ def main():
                     help='Request task cues. On by default for Codex. Device preferences take precedence.')
     ap.add_argument('--codex-hooks',action='store_true',help='Receive optional local permission events')
     ap.add_argument('--native-dictation',action='store_true',help='Opt in to Codex dictation via enabled Accessibility controls')
+    ap.add_argument('--aliases',type=Path,help='Local JSON mapping of Codex session IDs to short display labels')
     args=ap.parse_args()
     if args.chime is None:args.chime=args.platform=='codex'
     if args.native_dictation and (args.platform!='codex' or args.clipboard_only):
@@ -231,12 +232,16 @@ def main():
     if not (HERE/'VoiceDraft').is_file():sys.exit('Compile VoiceDraft.swift first')
     if args.platform=='codex':
         from codex_local import Counter
-        stats=Counter(Path.home()/'.codex/sessions').scan
+        aliases=json.loads(args.aliases.read_text()) if args.aliases else {}
+        if not isinstance(aliases,dict):ap.error('Aliases must be an object')
+        counter=Counter(Path.home()/'.codex/sessions',aliases)
+        stats=counter.snapshot
         if args.codex_hooks:
             from frame import HooksState
             from hooks_server import start_hooks_server
             hooks=HooksState()
             server=start_hooks_server(hooks,18789)
+            counter.waiting=hooks.waiting_slots
             stats=with_review(stats,hooks)
     else:
         from qoder_local import HooksState,start_hooks_server,sample

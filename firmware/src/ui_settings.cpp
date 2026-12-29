@@ -403,7 +403,7 @@ void settingsRefreshValues() {
     lv_label_set_text(offVal, b);
     lv_label_set_text(skinVal, themeGet(themeCurrent())->name);
     const Meta& m = metaGet();
-    lv_label_set_text(fwVal, "0.14-dev");SoundPage::refreshSummary();
+    lv_label_set_text(fwVal, "0.15-dev");SoundPage::refreshSummary();
 #ifdef ARDUINO
     int pct=powerBattPercent();
     if(pct>=0)lv_label_set_text_fmt(batVal,"%d%%  %dmV",pct,(int)powerBattVoltageMv());

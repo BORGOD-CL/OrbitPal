@@ -1,10 +1,12 @@
 #pragma once
 #include <cstdint>
+#include "task_list.h"
 
 enum QState { ST_IDLE, ST_RUNNING, ST_AWAITING, ST_ERROR, ST_OFFLINE };
 enum QSessionState { QS_RUNNING, QS_QUIET };
 
 struct Frame {
+    TaskList tasks;
     bool valid = false;
     QState state = ST_IDLE;
     uint32_t frame_id = 0;

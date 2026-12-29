@@ -1,4 +1,5 @@
 """Read only local turn event headers. Do not forward messages, paths, IDs or names."""
+import hashlib
 import argparse,datetime as dt,json,re,time,os
 from pathlib import Path
 from serial_push import SerialPusher
@@ -6,9 +7,14 @@ from watch_usb import frame
 from weather7 import Weather,TZ
 HEADER=re.compile(rb'^\{"timestamp":"([^"]+)",[^\n]{0,100}?"type":"event_msg","payload":\{"type":"(task_started|task_complete|turn_aborted|task_failed)"')
 class Counter:
-    def __init__(self,root):
+    def __init__(self,root,aliases=None):
         self.root=Path(root)
         self.offsets={}
+        self.aliases=aliases or {}
+        self.latest={}
+        self.ids={}
+        self.completed={}
+        self.waiting=None
         self.running={}
         self.done={}
         self.fail_until={}
@@ -16,19 +22,47 @@ class Counter:
         now=dt.datetime.now(TZ)
         day=now.date()
         for d in (day,day-dt.timedelta(days=1)):
-            for path in (self.root/d.strftime('%Y/%m/%d')).glob('rollout-*.jsonl'):
+            for path in sorted((self.root/d.strftime('%Y/%m/%d')).glob('rollout-*.jsonl')):
                 self.read(path,day)
         for path in list(self.running):
             if path not in self.offsets:continue
             self.read(path,day)
-        active=sum(1 for path in self.running if path.exists() and time.time()-path.stat().st_mtime<900)
+        self.live=set()
+        for path in self.running:
+            try:
+                if time.time()-path.stat().st_mtime<900:self.live.add(path)
+            except OSError:pass
+        active=len(self.live)
         self.fail_until={p:t for p,t in self.fail_until.items() if t>time.time()}
         return dict(state="error" if self.fail_until else "running" if active else "idle",active=min(active,8),done=min(self.done.get(day,0),65535))
+    def snapshot(self):
+        stats=self.scan()
+        rows=[]
+        now=time.time()
+        waiting=self.waiting() if self.waiting else set()
+        for path,(kind,at,elapsed) in self.latest.items():
+            if kind=='R' and path not in self.live:continue
+            if kind!='R' and now-at>86400:continue
+            sid=path.stem[-36:]
+            if kind=='R' and hashlib.sha256(sid.encode()).hexdigest()[:16] in waiting:
+                kind='W'
+            seconds=max(0,int(now-at)) if kind in ('R','W') else elapsed
+            rows.append((kind,at,path,seconds,self.aliases.get(sid,'')))
+        rows.sort(key=lambda r:({'W':0,'R':1}.get(r[0],2),-r[1],str(r[2])))
+        stats['tasks']=[(self.ids[path],kind,min(seconds,359999),alias)
+                        for kind,_,path,seconds,alias in rows[:8]]
+        return stats
+
     def read(self,path,day):
         try:
             size=path.stat().st_size
             pos=self.offsets.get(path,0)
             if size==pos:return
+            if size<pos:
+                for date,n in self.completed.pop(path,{}).items():self.done[date]-=n
+                self.latest.pop(path,None)
+                self.running.pop(path,None)
+                self.fail_until.pop(path,None)
             with path.open("rb") as src:
                 src.seek(0 if size<pos else pos)
                 while src.tell()<size:
@@ -41,14 +75,25 @@ class Counter:
                     match=HEADER.match(header)
                     if match:
                         stamp,kind=match.groups()
+                        try:
+                            instant=dt.datetime.fromisoformat(stamp.decode().replace('Z','+00:00'))
+                            at=instant.timestamp()
+                        except (ValueError,OverflowError,OSError):
+                            self.offsets[path]=src.tell()
+                            continue
+                        self.ids.setdefault(path,len(self.ids)+1)
+                        code={b'task_started':'R',b'task_complete':'D',b'turn_aborted':'C',b'task_failed':'F'}[kind]
+                        self.latest[path]=(code,at,max(0,int(at-self.running.get(path,at))))
                         self.fail_until.pop(path,None)
                         if kind==b'task_failed':
-                            self.fail_until[path]=dt.datetime.fromisoformat(stamp.decode().replace('Z','+00:00')).timestamp()+12
-                        if kind==b'task_started': self.running[path]=True
+                            self.fail_until[path]=at+12
+                        if kind==b'task_started': self.running[path]=at
                         else:
                             self.running.pop(path,None)
                             if kind==b'task_complete':
-                                when=dt.datetime.fromisoformat(stamp.decode().replace("Z","+00:00")).astimezone(TZ).date()
+                                when=instant.astimezone(TZ).date()
+                                totals=self.completed.setdefault(path,{})
+                                totals[when]=totals.get(when,0)+1
                                 self.done[when]=self.done.get(when,0)+1
                     self.offsets[path]=src.tell()
         except (OSError,ValueError):return

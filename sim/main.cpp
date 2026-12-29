@@ -174,7 +174,26 @@ int main(int argc, char** argv) {
             uint8_t sessions[]={QS_RUNNING,QS_RUNNING};
             dialSetSessions(2,sessions);dialSetDone(7);dialSetState(ST_RUNNING);
             dialBattery(78,true,true);refresh(20);shoot(prefix,"home");dialBattery(12,false,false);refresh(5);shoot(prefix,"low");
+#ifdef WATCH_CODEX
+            TaskList demo{};
+            if(!parseTasks(R"("3,W,431,API;2,R,125,Desktop;1,D,67,Docs;4,F,51,Build")",demo))exit(2);
+            dialTasks(demo,true);dialSetState(ST_AWAITING);
+            swipe(-1,1);shoot(prefix,"tasks");
+            auto tp=lv_indev_create();lv_indev_set_type(tp,LV_INDEV_TYPE_POINTER);
+            lv_indev_set_read_cb(tp,[](lv_indev_t*,lv_indev_data_t* d){
+                d->point.x=tx;d->point.y=ty;d->state=pressed?LV_INDEV_STATE_PRESSED:LV_INDEV_STATE_RELEASED;
+            });
+            click(220,233);if(dialPinned()!=2)exit(3);shoot(prefix,"pinned");
+            click(230,374);shoot(prefix,"more_tasks");click(230,374);
+            swipe(1,0);refresh(10);shoot(prefix,"focus");
+            demo.items[1].code='D';dialTasks(demo);refresh(12);shoot(prefix,"finished");
+            if(!dialUnread())exit(4);
+            dialMessages();refresh(12);if(dialUnread())exit(5);shoot(prefix,"inbox");dialMessages();
+            lv_indev_delete(tp);
+            dialTasks(TaskList{},true);dialSetState(ST_RUNNING);
+#else
             swipe(-1,1);shoot(prefix,"tasks");swipe(1,0);
+#endif
             swipe(1,2);shoot(prefix,"today");swipe(-1,0);
             for(int state=0;state<5;state++){
                 dialSetState((QState)state);

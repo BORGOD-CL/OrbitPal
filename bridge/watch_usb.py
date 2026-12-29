@@ -1,4 +1,5 @@
 """USB-only display adapter. Reads normalized state snapshots from stdin. No logs, credentials or titles."""
+import re
 import argparse, datetime, json, sys
 from serial_push import SerialPusher
 from weather7 import Weather
@@ -11,7 +12,17 @@ def frame(platform, snapshot, seq):
         value=snapshot.get(key,0)
         if type(value) is not int or not 0<=value<=maximum: raise ValueError(key)
         return value
-    return dict(schema=1, frame_id=seq, generated_at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+    extra={}
+    if platform=='codex' and 'tasks' in snapshot:
+        packed=[]
+        for number,code,seconds,alias in snapshot['tasks'][:8]:
+            if type(number)!=int or not 1<=number<=99999 or type(seconds)!=int or not 0<=seconds<=359999:
+                continue
+            if code not in ('R','W','F','C','D'):continue
+            if not isinstance(alias,str) or not re.fullmatch('[A-Za-z0-9 _-]{1,12}',alias):alias=''
+            packed.append(f'{number},{code},{seconds},{alias}')
+        extra['tasks']=';'.join(packed)
+    return dict(schema=1,**extra, frame_id=seq, generated_at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                 cron={"today":{"fail":count("failed",255)}},
                 **{platform:dict(state=state, active_sessions=[{"state":"running"} for _ in range(count("active",8))],
                                  today_done=count("done",65535))})

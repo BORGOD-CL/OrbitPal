@@ -139,6 +139,9 @@ Frame parseFrame(const char* line) {
     }
     extractStr(line,0,len,"test_view",f.test_view,sizeof(f.test_view));
     extractStr(line,0,len,"ptt",f.voice,sizeof(f.voice));
+#ifdef WATCH_CODEX
+    parseTasks(keyVal(line,"tasks"),f.tasks);
+#endif
     f.valid = true;
     return f;
 }

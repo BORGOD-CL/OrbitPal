@@ -45,6 +45,114 @@ void put(lv_obj_t* o,const char* text){
     if(strcmp(lv_label_get_text(o),text))lv_label_set_text(o,text);
 }
 QState actual(){return down||stale?ST_OFFLINE:state;}
+bool reading=false;
+unsigned unread=0,focusId=0,firstTask=0;
+TaskList tasks;
+uint32_t synced=0,toastAt=0;
+char toast[96]={};
+lv_obj_t *taskPanel,*taskTitle,*taskHint,*taskButton,*taskRows[3],*names[3],*times[3],*tags[3],*badge;
+void render();
+const char* taskName(char c){
+    switch(c){
+    case 'D':return trWatch("Done","完成");
+    case 'W':return trWatch("Review","待确认");
+    case 'F':return trWatch("Failed","失败");
+    case 'C':return trWatch("Stopped","已取消");
+    default:return trWatch("Running","运行中");
+    }
+}
+unsigned taskColor(char c){
+    switch(c){
+    case 'D':return 0x73e6bc;
+    case 'W':return 0xffd675;
+    case 'F':return 0xff7965;
+    case 'C':return muted;
+    default:return 0x76bdff;
+    }
+}
+void taskLabel(const TaskRow& r,char* buf,size_t cap){
+    if(r.alias[0])snprintf(buf,cap,"%s",r.alias);
+    else snprintf(buf,cap,trWatch("Session %02u","会话 %02u"),r.id);
+}
+unsigned duration(const TaskRow& r){
+    return r.seconds+((r.code=='R'||r.code=='W')?(lv_tick_get()-synced)/1000:0);
+}
+void drawTasks(){
+    bool show=page==1 && actual()!=ST_OFFLINE && tasks.count;
+    hide(taskPanel,!show);
+    hide(info,page==0||show);
+    if(!show)return;
+    if(firstTask>=tasks.count)firstTask=0;
+    char b[80];
+    snprintf(b,sizeof b,trWatch("TASKS    /    %u live","任务    /    活跃 %u"),active);
+    put(taskTitle,b);
+    unsigned visible=tasks.count-firstTask;
+    for(unsigned i=0;i<3;i++){
+        hide(taskRows[i],firstTask+i>=tasks.count);
+        if(firstTask+i>=tasks.count)continue;
+        const auto& r=tasks.items[firstTask+i];
+        const bool solo=visible==1;
+        auto card=taskRows[i];
+        lv_obj_set_height(card,solo?182:67);
+        lv_obj_align(card,LV_ALIGN_CENTER,0,solo?0:visible==2?int(i)*84-42:int(i)*74-75);
+        lv_obj_set_style_text_font(times[i],solo?&lv_font_montserrat_48:&lv_font_montserrat_24,0);
+        lv_obj_set_style_text_font(names[i],solo?&font_cjk_24:&font_cjk_16,0);
+        lv_obj_align(names[i],solo?LV_ALIGN_CENTER:LV_ALIGN_LEFT_MID,solo?0:18,solo?-55:-12);
+        lv_obj_align(tags[i],solo?LV_ALIGN_CENTER:LV_ALIGN_LEFT_MID,solo?0:18,solo?55:12);
+        lv_obj_align(times[i],solo?LV_ALIGN_CENTER:LV_ALIGN_RIGHT_MID,solo?0:-16,0);
+        bool pinned=r.id==focusId;
+        lv_obj_set_style_bg_color(taskRows[i],lv_color_hex(pinned?0x263446:0x101923),0);
+        taskLabel(r,b,sizeof b);
+        put(names[i],b);
+        lv_obj_set_style_text_color(names[i],lv_color_hex(pinned?0xffd675:0xffffff),0);
+        put(tags[i],taskName(r.code));
+        lv_obj_set_style_text_color(tags[i],lv_color_hex(taskColor(r.code)),0);
+        unsigned t=duration(r);
+        snprintf(b,sizeof b,"%02u:%02u:%02u",t/3600,t/60%60,t%60);
+        put(times[i],b);
+    }
+    if(tasks.count>3)snprintf(b,sizeof b,trWatch("More   %u / %u  >","更多   %u / %u  >"),firstTask/3+1,(tasks.count+2)/3);
+    else snprintf(b,sizeof b,"%s",focusId?trWatch("Tap again to unpin","再次点击取消关注"):trWatch("Tap to pin","点击关注"));
+    put(taskHint,b);
+}
+void taskTap(lv_event_t* e){
+    unsigned i=(uintptr_t)lv_event_get_user_data(e);
+    if(i==3){if(tasks.count>3)firstTask=firstTask+3<tasks.count?firstTask+3:0;}
+    else if(firstTask+i<tasks.count){
+        unsigned id=tasks.items[firstTask+i].id;
+        focusId=focusId==id?0:id;
+        toast[0]=0;
+    }
+    render();
+}
+void makeTaskPanel(lv_obj_t* root){
+    taskPanel=layer(root,466);
+    taskTitle=label(taskPanel,&font_cjk_24,-141,0x88caff);
+    for(unsigned i=0;i<3;i++){
+        auto card=taskRows[i]=layer(taskPanel,1);
+        lv_obj_set_size(card,324,67);
+        lv_obj_align(card,LV_ALIGN_CENTER,0,int(i)*74-75);
+        lv_obj_set_style_radius(card,18,0);
+        lv_obj_set_style_bg_opa(card,255,0);
+        lv_obj_add_flag(card,lv_obj_flag_t(LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_GESTURE_BUBBLE));
+        lv_obj_add_event_cb(card,taskTap,LV_EVENT_SHORT_CLICKED,(void*)(uintptr_t)i);
+        names[i]=label(card,&font_cjk_16,0);
+        lv_obj_align(names[i],LV_ALIGN_LEFT_MID,18,-12);
+        tags[i]=label(card,&font_cjk_16,0);
+        lv_obj_align(tags[i],LV_ALIGN_LEFT_MID,18,12);
+        times[i]=label(card,&lv_font_montserrat_24,0,0xd9e6f5);
+        lv_obj_align(times[i],LV_ALIGN_RIGHT_MID,-16,0);
+    }
+    taskButton=layer(taskPanel,1);
+    lv_obj_set_size(taskButton,235,48);
+    lv_obj_align(taskButton,LV_ALIGN_CENTER,0,139);
+    lv_obj_add_flag(taskButton,lv_obj_flag_t(LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_GESTURE_BUBBLE));
+    lv_obj_add_event_cb(taskButton,taskTap,LV_EVENT_SHORT_CLICKED,(void*)3);
+    taskHint=label(taskButton,&font_cjk_16,0,0xffd675);
+    badge=label(face,&lv_font_montserrat_16,-129,0xffd675);
+    lv_obj_align(badge,LV_ALIGN_CENTER,103,-129);
+    hide(badge,true);
+}
 void statusDuration(){
     if(page!=1 || actual()!=ST_RUNNING)return;
     unsigned elapsed=(lv_tick_get()-since)/1000;
@@ -53,20 +161,23 @@ void statusDuration(){
     put(more,message);
 }
 lv_obj_t *inbox,*rows[4];
-struct Notice { int state; char stamp[8]; };
+struct Notice { int state; char stamp[8]; char detail[56]; };
 Notice recent[4]{};
 int used=0;
 void refreshInbox(){
     for(int i=0;i<4;i++){
         char line[96]={};
-        if(i<used)snprintf(line,sizeof line,"%s    /    %s",recent[i].stamp,recent[i].state==5?trWatch("Completed","已完成"):watchStatus(recent[i].state));
+        if(i<used)snprintf(line,sizeof line,"%s    /    %s",recent[i].stamp,recent[i].detail[0]?recent[i].detail:recent[i].state==5?trWatch("Completed","已完成"):watchStatus(recent[i].state));
         else if(i==0)snprintf(line,sizeof line,"%s",trWatch("No updates yet","暂无消息"));
+        lv_obj_set_style_text_font(rows[i],strlen(line)>26?&font_cjk_16:&font_cjk_24,0);
         put(rows[i],line);
     }
 }
-void notice(int v){
+void notice(int v,const char* text=nullptr){
     for(int i=3;i>0;i--)recent[i]=recent[i-1];
     time_t now=time(nullptr); struct tm t;localtime_r(&now,&t);
+    snprintf(recent[0].detail,sizeof recent[0].detail,"%s",text?text:"");
+    if(!reading && unread<4)++unread;
     recent[0].state=v;strftime(recent[0].stamp,8,t.tm_year<120?"--:--":"%H:%M",&t);
     if(used<4)used++;
     if(inbox)refreshInbox();
@@ -80,17 +191,27 @@ void render(){
     for(auto o:{heading,detail,more,calendar})lv_obj_set_style_text_font(o,zh?&font_cjk_16:&lv_font_montserrat_16,0);
     bool offline=s==ST_OFFLINE;
     static QState old=ST_OFFLINE;
-    if(old!=s){if(s!=ST_IDLE || old!=ST_OFFLINE)notice(s);since=lv_tick_get();old=s;}
+    if(old!=s){if(!tasks.present && old!=ST_OFFLINE)notice(s);since=lv_tick_get();old=s;}
     unsigned c=watchColor(s);
     lv_obj_set_style_border_color(rim,lv_color_hex(c),0);
     lv_obj_set_style_border_width(rim,s==ST_AWAITING||s==ST_ERROR?7:3,0);
     lv_obj_set_style_border_opa(rim,offline?110:220,0);
     lv_obj_set_style_text_color(stateLine,lv_color_hex(c),0);
-    hide(face,page!=0);hide(info,page==0);
+    hide(face,page!=0);drawTasks();
+    hide(badge,!unread);
+    if(unread)lv_label_set_text_fmt(badge,"+%u",unread);
     char b[72];
     snprintf(b,sizeof b,"%s   /   %s",WATCH_TITLE,watchStatus(s));put(stateLine,b);
     if(canUndo)put(detail,trWatch("Tap to undo","单击撤销"));
     else if(offline)put(detail,trWatch("Waiting for Mac","等待连接"));
+    else if(toast[0] && lv_tick_get()-toastAt<5000)put(detail,toast);
+    else if(focusId && tasks.index(focusId)>=0){
+        const auto& row=tasks.items[tasks.index(focusId)];
+        char name[28];taskLabel(row,name,sizeof name);
+        unsigned elapsed=duration(row);
+        snprintf(b,sizeof b,"%s   /   %s    %02u:%02u",name,taskName(row.code),elapsed/60,elapsed%60);
+        put(detail,b);
+    }
     else{
         snprintf(b,sizeof b,trWatch("%s    /    %u done","%s    /    已完成 %u"),linkName,done);put(detail,b);
     }
@@ -163,6 +284,7 @@ void dialInit(){
     value=label(info,&lv_font_montserrat_48,-35);
     caption=label(info,&lv_font_montserrat_24,35);
     more=label(info,&lv_font_montserrat_16,114,muted);
+    makeTaskPanel(root);
     inbox=layer(root,466);
     lv_obj_set_style_bg_opa(inbox,LV_OPA_COVER,0);lv_obj_set_style_bg_color(inbox,lv_color_hex(0x060b12),0);
     label(inbox,&font_cjk_24,-142,0xffcd68);
@@ -171,15 +293,44 @@ void dialInit(){
     hide(inbox,true);
     showRole(themeCurrent());updateDots();render();dialTick();
 }
-bool reading=false;
+void dialTasks(const TaskList& list,bool reset,bool completed){
+    if(!list.present && !tasks.present)return;
+    if(reset || !list.present){focusId=firstTask=0;toast[0]=0;}
+    bool notifiedDone=false;
+    if(!reset && tasks.present && list.present){
+        for(int i=int(list.count)-1;i>=0;i--){
+            const auto& r=list.items[i];
+            int old=tasks.index(r.id);
+            bool quick=completed && r.code=='D' && (old<0 || (tasks.items[old].code=='D' && tasks.items[old].seconds!=r.seconds));
+            if(!quick && ((old<0 && r.code!='R' && r.code!='W') || (old>=0 && tasks.items[old].code==r.code)))continue;
+            char name[28],event[56];taskLabel(r,name,sizeof name);
+            snprintf(event,sizeof event,"%s  %s",name,taskName(r.code));
+            notice(0,event);
+            if(r.code=='D')notifiedDone=true;
+            if(r.code=='D' || r.code=='F' || r.code=='W'){
+                snprintf(toast,sizeof toast,"%s",event);toastAt=lv_tick_get();
+            }
+        }
+    }
+    if(!reset && list.present && completed && !notifiedDone){
+        notice(5);
+        snprintf(toast,sizeof toast,"%s",trWatch("Task completed","任务已完成"));toastAt=lv_tick_get();
+    }
+    tasks=list;synced=lv_tick_get();
+    if(tasks.index(focusId)<0)focusId=0;
+    render();
+}
 void dialMessages(){
     reading=!reading;hide(inbox,!reading);
     if(reading){
+        unread=0;hide(badge,true);
         put(lv_obj_get_child(inbox,0),trWatch("MESSAGES","消息中心"));
         put(lv_obj_get_child(inbox,5),trWatch("Swipe down to return","下滑返回"));
         refreshInbox();
     }
 }
+unsigned dialPinned(){return focusId;}
+unsigned dialUnread(){return unread;}
 int dialPage(){return reading?7:page;}
 void dialHome(){if(reading)dialMessages();if(newyearScreenActive())newyearExitToDial();page=0;updateDots();render();}
 void dialSwipe(int x,int){
@@ -204,14 +355,17 @@ void dialSetLinkOfflineOnly(bool v){stale=v;render();}
 void dialSetOfflineSeconds(uint32_t){}
 void dialSetLink(const char* s){if(strcmp(linkName,s)){snprintf(linkName,sizeof linkName,"%s",s);render();}}
 const char* dialLinkText(){return actual()==ST_OFFLINE?"OFFLINE":linkName;}
-void dialSetDone(uint16_t n){if(done!=n){if(n>done && state!=ST_OFFLINE)notice(5);done=n;render();}}
+void dialSetDone(uint16_t n){if(done!=n){if(n>done && state!=ST_OFFLINE && !tasks.present)notice(5);done=n;render();}}
 void dialApplyTheme(int i){showRole(i);dialHome();}
 void dialRefreshState(){render();dialTick();}
 void dialShowUndo(int prev){previous=prev;undoAt=lv_tick_get();canUndo=true;render();}
 bool dialUndoActive(){return canUndo&&lv_tick_get()-undoAt<2000;}
 void dialUndoApply(){canUndo=false;themeSetCurrent(previous);dialApplyTheme(previous);}
 void dialTick(){
-    statusDuration();
+    if(toast[0] && lv_tick_get()-toastAt>=5000){toast[0]=0;render();}
+    if(page==1 && tasks.count)drawTasks();
+    else if(page==0 && focusId)render();
+    else statusDuration();
     if(canUndo&&!dialUndoActive()){canUndo=false;render();}
     time_t now=time(nullptr);struct tm t;localtime_r(&now,&t);char b[48];
     static bool clockUnknown=false;

@@ -25,3 +25,4 @@ data/
 *.aiff
 *.m4a
 *.plist
+task_aliases.json
