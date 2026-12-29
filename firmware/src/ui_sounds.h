@@ -46,7 +46,9 @@ static void select(lv_event_t* e){
         else s.alerts&=~(1<<(i-3));
     }else if(i<12){
 #ifdef ARDUINO
-        if(s.volume && !previewCue(Cue(i-8)))lv_label_set_text(title,trWatch("Audio busy","声音忙"));
+        if(!s.volume)lv_label_set_text(title,trWatch("Mute","静音"));
+        else if(!previewCue(Cue(i-8)))lv_label_set_text(title,trWatch("Audio busy","声音忙"));
+        else lv_label_set_text(title,trWatch("Sounds","声音设置"));
 #endif
         return;
     }else{settingsShow();return;}
@@ -84,7 +86,7 @@ static void show(){
         for(int i=0;i<5;i++){
             auto sw=toggles[i]=lv_switch_create(screen);
             lv_obj_set_size(sw,62,36);lv_obj_align(sw,LV_ALIGN_CENTER,119,-75+48*i);
-            lv_obj_set_style_bg_color(sw,lv_color_hex(0x239b80),LV_PART_INDICATOR|LV_STATE_CHECKED);
+            lv_obj_set_style_bg_color(sw,lv_color_hex(0x239b80),uint32_t(LV_PART_INDICATOR)|uint32_t(LV_STATE_CHECKED));
             lv_obj_add_event_cb(sw,select,LV_EVENT_VALUE_CHANGED,(void*)(intptr_t)(3+i));
         }
         back=key(0,170,154,12);

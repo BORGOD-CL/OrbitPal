@@ -73,13 +73,26 @@ int run_settings_tests() {
     alt.volume=0;
     assert(!soundAllowed(alt,Cue::Done,12,false,false));
     auto done=motif(Cue::Done),ask=motif(Cue::Review),fail=motif(Cue::Failure);
-    assert(done.hz[0]<done.hz[1] && done.gap==0);
-    assert(ask.hz[0]==ask.hz[1] && ask.gap>=1600);
-    assert(fail.count==3 && fail.hz[0]>fail.hz[1] && fail.hz[1]>fail.hz[2]);
+    assert(done.hz[0]<done.hz[1] && done.gap>=1920);
+    assert(ask.hz[0]==ask.hz[1] && ask.gap>=3200);
+    assert(fail.gap>=1600 && fail.count==3 && fail.hz[0]>fail.hz[1] && fail.hz[1]>fail.hz[2]);
     assert(!soundAllowed(c,Cue::Recorded,12,false,false));
+    assert(motif(Cue::Recorded).length>=2400);
+    assert(cuePeak(1)==2400 && cuePeak(2)*10==cuePeak(1)*13);
     for(auto m:{done,ask,fail,motif(Cue::Recorded)}){
         assert(m.samples()%128==0 && m.sample(-1)==0 && m.sample(m.samples())==0);
-        for(int j=0;j<m.samples();j++)assert(abs(m.sample(j))<=2400);
+        int pulses=0;
+        for(int j=0;j<m.samples();j++){
+            assert(m.sample(j,0)==0);
+            assert(abs(m.sample(j,1))<=2400 && abs(m.sample(j))<=3120);
+            if(j%(m.length+m.gap)>=m.length)assert(m.sample(j)==0);
+            if(j%128==0){
+                int peak=0;
+                for(int k=0;k<128;k++)if(abs(m.sample(j+k))>peak)peak=abs(m.sample(j+k));
+                if(peak>400)pulses++;
+            }
+        }
+        assert(pulses==m.length*m.count/128);
     }
     puts("PASS volume, quiet hours, display gates, NVS migration");
     assert(c.brightness <= 100 && c.standby_wait_s == 60 && c.screen_off_s == 300);

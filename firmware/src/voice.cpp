@@ -115,15 +115,21 @@ void voiceInit(){
 bool voiceBusy(){return on||!lv_obj_has_flag(panel,LV_OBJ_FLAG_HIDDEN);}
 bool voiceRecording(){return on;}
 bool previewCue(Cue cue){
-    static uint32_t last=0;
-    if(voiceBusy() || watchStreaming() || !settingsGet().volume || (last && millis()-last<450))return false;
-    last=millis();
+    // Preview runs synchronously; LV_EVENT_CLICKED already represents one release.
+    if(voiceBusy() || watchStreaming() || !settingsGet().volume)return false;
     return playChime(true,cue);
 }
 void voiceHost(const char* action){
     if(!strcmp(action,"ready")){ready=true;lastHost=millis();}
     if(on && !live && !strcmp(action,"native"))nativeRequested=true;
     if(on)return;
+    if(!strncmp(action,"mutecheck",9) && strlen(action)==10 && action[9]>='0' && action[9]<='3'){
+        if(!voiceBusy() && !watchStreaming()){
+            bool ok=playChime(false,Cue(action[9]-'0'));
+            DBG_PRINT("SPEAKER ok=%d audible=0\n",ok);
+        }
+        return;
+    }
     if(!strcmp(action,"ding") || !strcmp(action,"review") || !strcmp(action,"failed") || !strcmp(action,"spkcheck")){
         Cue cue=!strcmp(action,"review")?Cue::Review:!strcmp(action,"failed")?Cue::Failure:Cue::Done;
         bool audible=strcmp(action,"spkcheck")!=0;

@@ -6,23 +6,24 @@ from hooks_server import start_hooks_server
 
 def test_post_event_updates_state():
     hooks = HooksState()
-    srv = start_hooks_server(hooks, port=18799)  # 测试用端口
+    srv = start_hooks_server(hooks, port=0)  # 测试用端口
     try:
         req = urllib.request.Request(
-            "http://127.0.0.1:18799/event",
+            f"http://127.0.0.1:{srv.server_port}/event",
             data=json.dumps({"state": "awaiting"}).encode(),
             headers={"Content-Type": "application/json"})
         assert urllib.request.urlopen(req, timeout=2).status == 200
         assert hooks.current() == "awaiting"
     finally:
         srv.shutdown()
+        srv.server_close()
 
 def test_bad_state_rejected():
     hooks = HooksState()
-    srv = start_hooks_server(hooks, port=18799)
+    srv = start_hooks_server(hooks, port=0)
     try:
         req = urllib.request.Request(
-            "http://127.0.0.1:18799/event",
+            f"http://127.0.0.1:{srv.server_port}/event",
             data=json.dumps({"state": "bogus"}).encode(),
             headers={"Content-Type": "application/json"})
         try:
@@ -33,3 +34,4 @@ def test_bad_state_rejected():
         assert hooks.current() == "idle"
     finally:
         srv.shutdown()
+        srv.server_close()

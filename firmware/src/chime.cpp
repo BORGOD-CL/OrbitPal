@@ -43,13 +43,16 @@ bool playChime(bool audible,Cue cue) {
     clock.sample_frequency=16000;
     bool ok=dev && es8311_init(dev,&clock,ES8311_RESOLUTION_16,ES8311_RESOLUTION_16)==ESP_OK
         && es8311_voice_mute(dev,true)==ESP_OK
-        && es8311_voice_volume_set(dev,level==1?65:70,nullptr)==ESP_OK;
+        && es8311_voice_volume_set(dev,70,nullptr)==ESP_OK;
     const int volume=regValue(0x32);
-    ok=ok && volume==(level==1?165:178);
+    ok=ok && volume==178;
     DBG_PRINT("DAC volume=%d mute=%d\n",volume,regValue(0x31));
     int16_t buf[256]={};
     const auto pattern=motif(cue);
-    for(int block=0;ok && block<14+pattern.samples()/128;++block){
+    constexpr int lead=16,tail=6; // 128 ms for PA settling and 48 ms for DMA drain.
+    const int blocks=lead+pattern.samples()/128+tail;
+    const uint32_t startMs=millis();
+    for(int block=0;ok && block<blocks;++block){
         if(block==1 && audible){
             ok=es8311_voice_mute(dev,false)==ESP_OK;
             if(!ok)break;
@@ -59,15 +62,16 @@ bool playChime(bool audible,Cue cue) {
             DBG_PRINT("DAC enabled mute=%d\n",mute);
         }
         for(int i=0;i<128;i++){
-            // 80 ms of digital silence before the cue, 32 ms to drain the DMA queue.
-            int t=block*128+i-1280;
-            const int16_t v=audible?pattern.sample(t):0;
+            const int t=(block-lead)*128+i;
+            const int16_t v=audible?pattern.sample(t,level):0;
             buf[2*i]=buf[2*i+1]=v;
         }
         size_t written=0;
         ok=i2s_channel_write(tx,buf,sizeof buf,&written,40)==ESP_OK && written==sizeof buf;
     }
     digitalWrite(PA,LOW);
+    DBG_PRINT("CUE index=%u peak=%d expected_ms=%d write_ms=%u\n",
+              unsigned(cue),audible?cuePeak(level):0,blocks*8,unsigned(millis()-startMs));
     if(dev){
         es8311_voice_mute(dev,true);
         es8311_delete(dev);
