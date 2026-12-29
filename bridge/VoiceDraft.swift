@@ -14,7 +14,9 @@ func editor() -> AXUIElement? {
     guard let role=attr(e,kAXRoleAttribute) as? String, role=="AXTextArea" || role=="AXTextField",
           (attr(e,kAXSubroleAttribute) as? String) != "AXSecureTextField" else{return nil}
     let clues=[kAXPlaceholderValueAttribute,kAXDescriptionAttribute,kAXIdentifierAttribute].compactMap {attr(e,$0) as? String}.joined(separator:" ").lowercased()
-    guard ["chat","message","prompt","composer","ask","对话","发送消息","提问","输入问题"].contains(where: {clues.contains($0)}) else{return nil}
+    let codexLabel = bundle=="com.openai.codex" && role=="AXTextArea" &&
+        ["和 Codex 一起工作","Work with Codex"].contains(attr(e,kAXDescriptionAttribute) as? String ?? "")
+    guard codexLabel || ["chat","message","prompt","composer","ask","对话","发送消息","提问","输入问题"].contains(where: {clues.contains($0)}) else{return nil}
     return e
 }
 // Clipboard-only mode never queries a focused editor or writes to an app.
