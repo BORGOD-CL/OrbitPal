@@ -142,7 +142,11 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('platform',choices=['qoder','codex'])
     ap.add_argument('--serial',help='USB serial number to follow across reconnects')
+    ap.add_argument('--clipboard-only',action='store_true',
+                    help='Copy local dictation without inserting it into an editor')
     args=ap.parse_args()
+    if args.clipboard_only:
+        os.environ['ORBITPAL_CLIPBOARD_ONLY']='1'
     if not (HERE/'VoiceDraft').is_file():sys.exit('Compile VoiceDraft.swift first')
     if args.platform=='codex':
         from codex_local import Counter

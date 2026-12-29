@@ -15,12 +15,15 @@ def start_hooks_server(hooks, port=18788):
                 slot=data.get("slot")
                 if slot is not None and (not isinstance(slot,str) or not re.fullmatch('[0-9a-f]{16}',slot)):raise ValueError('slot')
                 state=data.get('state')
+                completed=data.get('completed',False)
+                if type(completed) is not bool or (completed and (not slot or state!='idle')):
+                    raise ValueError('completed')
             except Exception:
                 state = None
             if state not in ("running", "awaiting", "idle", "error"):
                 self.send_error(400); return
             if slot is None:hooks.update(state)
-            else:hooks.event(state,slot)
+            else:hooks.event(state,slot,completed)
             self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
         def log_message(self, *a): pass
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)

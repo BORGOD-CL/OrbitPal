@@ -8,23 +8,45 @@ class HooksState:
         self.state = "idle"
         self._last = None
         self._slots={}
+        self._done=set()
+        self._day=None
         self._lock=threading.Lock()
 
-    def event(self,state,slot):
-        with self._lock:
-            if state=='idle':self._slots.pop(slot,None)
-            else:
-                if len(self._slots)>=64 and slot not in self._slots:
-                    self._slots.pop(min(self._slots,key=lambda k:self._slots[k][1]))
-                self._slots[slot]=(state,time.monotonic()+(30 if state=='error' else 900))
+    def _roll_day(self):
+        today=datetime.date.today()
+        if self._day != today:
+            self._day=today
+            self._done.clear()
 
-    def snapshot(self):
+    def event(self,state,slot,completed=False):
         with self._lock:
+            self._roll_day()
+            if completed and len(self._done)<65535:
+                self._done.add(slot)
+            # Keep short-lived stop markers while the local database catches up.
+            if len(self._slots)>=64 and slot not in self._slots:
+                oldest=min(self._slots,key=lambda k:self._slots[k][1])
+                self._slots.pop(oldest)
+            ttl=30 if state in ('idle','error') else 900
+            self._slots[slot]=(state,time.monotonic()+ttl)
+
+    def summary(self,db_slots=()):
+        with self._lock:
+            self._roll_day()
             now=time.monotonic()
             self._slots={k:v for k,v in self._slots.items() if v[1]>now}
-            states=[v[0] for v in self._slots.values()]
-        states.append(self.current())
-        return next((x for x in ('awaiting','error','running') if x in states),'idle'),min(8,states.count('running'))
+            merged=dict.fromkeys(db_slots,'running')
+            merged.update({k:v[0] for k,v in self._slots.items()})
+            states=list(merged.values())
+            done=len(self._done)
+        legacy=self.current()
+        states.append(legacy)
+        state=next((x for x in ('awaiting','error','running') if x in states),'idle')
+        count=max(legacy=='running',sum(v=='running' for v in merged.values()))
+        return state,min(8,int(count)),done
+
+    def snapshot(self):
+        return self.summary()[:2]
 
     def update(self, state):
         if state in ("running", "awaiting", "idle", "error"):

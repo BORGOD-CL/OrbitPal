@@ -2,13 +2,19 @@
 import sys,json,http.client,hashlib,shlex
 from pathlib import Path
 EVENTS={'UserPromptSubmit':'running','PreToolUse':'running','PostToolUse':'running',
-        'PermissionRequest':'awaiting','Stop':'idle','StopFailure':'error','SessionEnd':'idle'}
+        'PermissionRequest':'awaiting','PermissionDenied':'error','PostToolUseFailure':'error','Stop':'idle','StopFailure':'error','SessionEnd':'idle'}
+
+def slot_id(sid):
+    return hashlib.sha256(sid.encode()).hexdigest()[:16]
 
 def normalize(event):
     state=EVENTS.get(event.get('hook_event_name'))
     sid=event.get('session_id')
     if not state or not isinstance(sid,str) or not sid:return None
-    return {'state':state,'slot':hashlib.sha256(sid.encode()).hexdigest()[:16]}
+    data={'state':state,'slot':slot_id(sid)}
+    if event['hook_event_name']=='Stop':
+        data['completed']=True
+    return data
 
 def send(event,port=18788):
     data=normalize(event)

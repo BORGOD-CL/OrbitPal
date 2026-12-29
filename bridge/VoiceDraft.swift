@@ -17,7 +17,9 @@ func editor() -> AXUIElement? {
     guard ["chat","message","prompt","composer","ask","对话","发送消息","提问","输入问题"].contains(where: {clues.contains($0)}) else{return nil}
     return e
 }
-let target=editor()
+// Clipboard-only mode never queries a focused editor or writes to an app.
+let clipboardOnly = ProcessInfo.processInfo.environment["ORBITPAL_CLIPBOARD_ONLY"] == "1"
+let target=clipboardOnly ? nil : editor()
 guard let text=readLine(), !text.isEmpty else {exit(0)}
 if let start=target, let current=editor(), CFEqual(start,current),
    AXUIElementSetAttributeValue(current,kAXSelectedTextAttribute as CFString,text as CFString) == .success {

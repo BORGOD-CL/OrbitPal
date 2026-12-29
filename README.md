@@ -114,6 +114,8 @@ bash bridge/start-mac.sh codex
 
 产物在 firmware/.pio/build/ 下各环境的 firmware.bin。上面的构建不会烧录。桥接脚本会安装 Python 依赖并编译 Swift 工具，语音降级可能下载模型。一次只让一个进程占用串口。首次适配请先读[数据与授权边界](docs/ENGINEERING.md)。
 
+[Qoder 事件合并、今日统计与语音仅复制模式](docs/ENGINEERING.md#qoder-多会话与语音输入)
+
 ## 05　开发者地图
 
 - **想换板**　先看[引脚和分区](docs/BOARD.md)。1.75C 与非 C 版的时钟配置需要分别核对。
@@ -121,7 +123,7 @@ bash bridge/start-mac.sh codex
 - **想调试音频**　[开发手册](docs/ENGINEERING.md)记录了 ES7210 每 16 帧丢 14 帧的排查过程，以及为何应先回听原始录音。
 - **想跟踪进度**　[版本记录](CHANGELOG.md) · [协作规范](CONTRIBUTING.md) · [问题反馈](https://github.com/BORGOD-CL/OrbitPal/issues)
 
-双固件已完成本地构建。两款模拟器各通过 48 次滑动回归，桥接测试通过 46 项。下一步关注 Qoder 实际事件、前台语音快捷键及电池长测。模拟结果不能推算实际续航。
+双固件已完成本地构建。两款模拟器各通过 48 次滑动回归，桥接测试通过 50 项。下一步关注 Qoder 实际事件、前台语音快捷键及电池长测。模拟结果不能推算实际续航。
 
 ---
 
