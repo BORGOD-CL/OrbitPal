@@ -7,7 +7,7 @@ import shlex
 import sys
 
 EVENTS = {"PermissionRequest":"awaiting", "PostToolUse":"idle",
-          "UserPromptSubmit":"idle", "Stop":"idle"}
+          "UserPromptSubmit":"idle", "Stop":"idle", "Interrupt":"idle"}
 
 def normalize(event):
     sid=event.get("session_id")

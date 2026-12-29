@@ -57,15 +57,27 @@ func button(_ root:AXUIElement,_ labels:Set<String>) -> AXUIElement? {
     }
     return candidates.count==1 ? candidates[0] : nil
 }
-func nativeSession(_ input:AXUIElement) -> Bool {
-    guard bundle=="com.openai.codex", watchInput(), let app=NSWorkspace.shared.frontmostApplication,
-          app.bundleIdentifier==bundle else{return false}
+func dictationStart(_ input:AXUIElement) -> (AXUIElement, AXUIElement)? {
     var root=input
     for _ in 0..<5 {
         guard let p=parent(root), let role=attr(p,kAXRoleAttribute) as? String,
-              !["AXWebArea","AXWindow","AXApplication"].contains(role) else{return false}
+              !["AXWebArea","AXWindow","AXApplication"].contains(role) else{return nil}
         root=p
         guard let start=button(root,["Dictate","Start dictation","听写","开始听写"]) else{continue}
+        return (root,start)
+    }
+    return nil
+}
+if CommandLine.arguments.contains("--diagnose") {
+    let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle
+    let control = target.flatMap(dictationStart) != nil
+    print("accessibility=\(AXIsProcessTrusted()) foreground=\(front) composer=\(target != nil) watchDefault=\(watchInput()) dictateButton=\(control)")
+    exit(0)
+}
+func nativeSession(_ input:AXUIElement) -> Bool {
+    guard bundle=="com.openai.codex", watchInput(), let app=NSWorkspace.shared.frontmostApplication,
+          app.bundleIdentifier==bundle else{return false}
+    if let (root,start)=dictationStart(input) {
         guard let focus=editor(), CFEqual(input,focus),
               AXUIElementPerformAction(start,kAXPressAction as CFString) == .success else{return false}
         print("native");fflush(stdout)

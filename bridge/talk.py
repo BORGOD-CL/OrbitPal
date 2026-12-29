@@ -93,7 +93,12 @@ def monitor(read_stats):
 def with_review(read,hooks):
     def sample():
         data=read()
-        if hooks.snapshot()[0]=='awaiting':
+        # When task rows are available, ignore stale or unrelated hook events.
+        if 'tasks' in data:
+            waiting=any(row[1]=='W' for row in data['tasks'])
+        else:
+            waiting=bool(hooks.waiting_slots())
+        if waiting:
             return dict(data,state='awaiting')
         return data
     return sample
@@ -119,9 +124,10 @@ class CompletionTone:
         self.last[cue]=now
         return cue
 
-def listen(port,platform,speech,read_stats,wx,chime=False,native=False):
+def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_slots=None):
     import select
     tone=CompletionTone()
+    seen_slots=set()
     capable=False
     in_native=False
     seq=0;next_push=0;week=None;target=None;pending='ready';buf=b'';record=None;timeout=0
@@ -138,6 +144,11 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False):
         while True:
             now=time.monotonic()
             if record and now>timeout:close_target();pending='packet';next_push=0
+            if review_slots and not record:
+                slots=review_slots()
+                if slots!=seen_slots:
+                    seen_slots=slots
+                    next_push=0
             if now>=next_push:
                 seq+=1
                 stats=read_stats()
@@ -181,12 +192,16 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False):
                             close_target();pending='manual';next_push=0
                         elif target.stdout.readline().strip()=='native':
                             in_native=True
+                            print('Voice route native',flush=True)
                             pending='native';next_push=0
+                        else:
+                            print('Voice route local',flush=True)
                 elif in_native and line in (b'NATIVE_END',b'NATIVE_CANCEL',b'PTT_CANCEL',b'PTT_END'):
                     finish=line==b'NATIVE_END'
                     try:
                         status,_=target.communicate('finish\n' if finish else 'cancel\n',timeout=2)
                         pending='ready' if status.strip()=='closed' else 'manual'
+                        print('Native control', 'finish' if finish else 'cancel', pending,flush=True)
                     except (OSError,subprocess.TimeoutExpired):
                         pending='manual'
                     close_target();next_push=0
@@ -255,7 +270,8 @@ def main():
         if len(devices)==1:
             try:
                 with serial.Serial(devices[0].device,115200,timeout=.05,write_timeout=1,exclusive=True) as port:
-                    listen(port,args.platform,speech,stats,wx,args.chime,args.native_dictation)
+                    listen(port,args.platform,speech,stats,wx,args.chime,args.native_dictation,
+                           counter.waiting if args.platform=="codex" else None)
             except (OSError,serial.SerialException) as ex:print(type(ex).__name__,flush=True)
         time.sleep(2)
 if __name__=="__main__":main()
