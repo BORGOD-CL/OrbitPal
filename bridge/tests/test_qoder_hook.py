@@ -59,3 +59,33 @@ def test_only_normalized_fields():
     assert set(data)=={'state','slot','turn'} and data['state']=='cancelled'
     assert 'private' not in str(data) and 'secret' not in str(data)
     assert normalize(dict(event,reason='unknown')) is None
+
+
+def test_clickable_question(monkeypatch,tmp_path):
+    from watch_usb import frame
+    monkeypatch.setattr(q,'DB_PATH',tmp_path/'missing')
+    h=HooksState()
+    server=start_hooks_server(h,0)
+    tracker=q.DesktopTasks(h)
+    def emit(name,tool):
+        event=dict(hook_event_name=name,tool_name=tool,session_id='fixture',
+                   tool_input={'questions':['private']},tool_response='private')
+        assert set(normalize(event))=={'state','slot'}
+        send(event,server.server_port)
+        return frame('qoder',tracker.snapshot(),1)
+    try:
+        assert emit('PreToolUse','Read')['qoder']['state']=='running'
+        waiting=emit('PreToolUse','AskUserQuestion')
+        assert waiting['qoder']['state']=='awaiting'
+        assert waiting['tasks'].startswith('1,W,') and h.waiting_slots()
+        resumed=emit('PostToolUse','AskUserQuestion')
+        assert resumed['qoder']['state']=='running'
+        assert resumed['tasks'].startswith('1,R,') and not h.waiting_slots()
+        emit('PreToolUse','AskUserQuestion')
+        assert emit('PostToolUseFailure','AskUserQuestion')['qoder']['state']=='running'
+        emit('PreToolUse','AskUserQuestion')
+        send(dict(hook_event_name='QueryEnd',session_id='fixture',reason='abort'),server.server_port)
+        assert tracker.snapshot()['tasks'][0][1]=='C' and not h.waiting_slots()
+    finally:
+        server.shutdown()
+        server.server_close()

@@ -14,6 +14,9 @@ def slot_id(sid):
 def normalize(event):
     name=event.get('hook_event_name')
     state=OUTCOMES.get(event.get('reason')) if name=='QueryEnd' else EVENTS.get(name)
+    # Desktop's clickable question is a tool call, distinct from Elicitation.
+    if name=='PreToolUse' and event.get('tool_name')=='AskUserQuestion':
+        state='awaiting'
     sid=event.get('session_id')
     if not state or not isinstance(sid,str) or not sid:return None
     data={'state':state,'slot':slot_id(sid)}
