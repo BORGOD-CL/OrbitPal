@@ -91,17 +91,26 @@ static bool voiceLink(){
 }
 static bool upload(){
     if(viaRadio){
-        unsigned char line[520];line[0]='@';
+        const bool onScreen=voiceBusy();
+        constexpr unsigned batch=90; static_assert(4*((batch*2+2)/3)+2<=244);
+        unsigned char line[256];line[0]='@';
         char head[32];snprintf(head,sizeof head,"PTT %u\n",samples);
         if(!radioLine(head))return false;
         uint32_t start=millis();
-        for(unsigned pos=0;pos<samples;pos+=192){
+        for(unsigned pos=0;pos<samples;pos+=batch){
             size_t n=0;
-            if(mbedtls_base64_encode(line+1,sizeof(line)-2,&n,(const unsigned char*)(pcm+pos),2*min(192u,samples-pos)))return false;
+            if(mbedtls_base64_encode(line+1,sizeof(line)-2,&n,(const unsigned char*)(pcm+pos),2*min(batch,samples-pos)))return false;
             line[n+1]=10;
             if(millis()-start>20000 || !BleTransport::instance()->send(line,n+2))return false;
-            if(pos%3072==0){lv_timer_handler();delay(1);}
+            if(pos%3600==0){
+                if(onScreen){
+                    lv_label_set_text_fmt(detail,"BLE   /   %u%%",100*pos/samples);
+                    ui.update(millis(),0);
+                }
+                lv_timer_handler();delay(1);
+            }
         }
+        if(onScreen)lv_label_set_text(detail,"Mac");
         return radioLine("PTT_END\n");
     }
     if(!dbgOn()||!Serial.printf("\nPTT %u\n",samples))return false;

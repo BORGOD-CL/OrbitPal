@@ -27,3 +27,25 @@ def test_segmented_audio():
     with pytest.raises(ValueError):audio.feed(b'PTT_END')
     audio.feed(lines[-1])
     assert audio.feed(b'PTT_END')==pcm
+
+@pytest.mark.parametrize("samples", [4000, 64000, 320000])
+def test_ble_receive_splits(samples):
+    # Device sends 90 PCM16 samples per line. Pipe reads can split anywhere.
+    source = bytes((i * 17) % 256 for i in range(samples * 2))
+    stream = bytearray(b'PTT %d\n' % samples)
+    for pos in range(0, len(source), 180):
+        packet = b'@' + base64.b64encode(source[pos:pos + 180]) + b'\n'
+        assert len(packet) <= 244
+        stream.extend(packet)
+    stream.extend(b'PTT_END\n')
+    buf = b''
+    audio = Audio()
+    result = []
+    for offset in range(0, len(stream), 173):
+        buf += stream[offset:offset + 173]
+        while b'\n' in buf:
+            line, buf = buf.split(b'\n', 1)
+            pcm = audio.feed(line)
+            if pcm is not None:
+                result.append(pcm)
+    assert not buf and result == [source]

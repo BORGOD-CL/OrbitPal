@@ -18,11 +18,12 @@ public:
     static BleTransport* instance();
     void onWrite(const uint8_t* data, size_t len);
 private:
-    char line_[4096];
+    char line_[2048];
     size_t len_ = 0;
     uint16_t cur_fid_ = 0;
     uint8_t got_mask_ = 0;
     uint8_t total_ = 0;
     bool have_ = false;
-    Frame pending_;
+    char pending_[2048];
+    size_t pendingLen_=0;
 };

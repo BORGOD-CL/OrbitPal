@@ -40,7 +40,7 @@ class Peer final: public NimBLEServerCallbacks {
         if(server->getConnectedCount()!=1 || (!allowed && !NimBLEDevice::isBonded(NimBLEAddress(d->peer_id_addr)))){
             server->disconnect(d->conn_handle);return;
         }
-        server->updateConnParams(d->conn_handle,12,24,0,400);
+        server->updateConnParams(d->conn_handle,12,12,0,400);
         NimBLEDevice::startSecurity(d->conn_handle);
     }
     void onAuthenticationComplete(ble_gap_conn_desc* d) override {
@@ -48,6 +48,7 @@ class Peer final: public NimBLEServerCallbacks {
             (!allowed && !NimBLEDevice::isBonded(NimBLEAddress(d->peer_id_addr)))){
             NimBLEDevice::getServer()->disconnect(d->conn_handle);return;
         }
+        NimBLEDevice::getServer()->setDataLen(d->conn_handle,251);
         allowed=false;
         peer=d->conn_handle;
     }
@@ -147,6 +148,8 @@ bool BleTransport::send(const uint8_t* data,size_t len){
     uint32_t start=millis();
     while(len){
         if(peer!=id || tud_cdc_connected() || millis()-start>2000)return false;
+        // Reserve buffers for incoming heartbeat writes, responses and security.
+        if(os_msys_num_free()<=5){delay(2);continue;}
         size_t n=min(len,(size_t)mtu-3);
         auto mb=ble_hs_mbuf_from_flat(data,n);
         if(!mb){delay(4);continue;}
@@ -181,21 +184,27 @@ void BleTransport::onWrite(const uint8_t* d, size_t n) {
     got_mask_ |= (1 << idx);
     if (got_mask_ == (uint8_t)((1 << total_) - 1)) {
         line_[len_] = 0;
-        Frame f = parseFrame(line_);
-        if (f.valid) { portENTER_CRITICAL(&frameLock); pending_ = f; have_ = true; portEXIT_CRITICAL(&frameLock); }
+        // Keep the JSON parser and its large Frame off the NimBLE host stack.
+        portENTER_CRITICAL(&frameLock);
+        memcpy(pending_,line_,len_+1);
+        pendingLen_=len_;
+        have_=true;
+        portEXIT_CRITICAL(&frameLock);
         len_ = 0;
         got_mask_ = 0;
     }
 }
 
 bool BleTransport::poll(Frame& out) {
+    static char message[sizeof(pending_)];
+    bool eligible=peer>=0 && !tud_cdc_connected();
     portENTER_CRITICAL(&frameLock);
-    bool ready=have_ && peer>=0 && !tud_cdc_connected();
-    if(ready)out=pending_;
+    bool ready=have_ && eligible;
+    if(ready)memcpy(message,pending_,pendingLen_+1);
     have_=false;
     portEXIT_CRITICAL(&frameLock);
-    return ready;
+    if(!ready)return false;
+    out=parseFrame(message);
+    return out.valid;
 }
-
-
 #endif
