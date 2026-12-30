@@ -2,7 +2,7 @@
 
 <img src="docs/orbitpal-cover.png" width="100%" alt="OrbitPal · 抬眼看进度，按住说一句。Qoder Desktop 中文主屏、Codex 终端主题小屏与板载录音声波">
 
-**[下载 v1.1.0](https://github.com/BORGOD-CL/OrbitPal/releases/tag/v1.1.0)　·　[安装与回退](docs/INSTALL.md)　·　[按键与手势](#controls)　·　[交互指南](docs/FIELD.md)　·　[设计与架构](#design)　·　[运行模拟器](#start)**
+**[下载 v1.1.0](https://github.com/BORGOD-CL/OrbitPal/releases/tag/v1.1.0)　·　[安装与回退](docs/INSTALL.md)　·　[常见问题 FAQ](docs/FAQ.md)　·　[按键与手势](#controls)　·　[交互指南](docs/FIELD.md)　·　[设计与架构](#design)　·　[运行模拟器](#start)**
 
 [![Tests](https://github.com/BORGOD-CL/OrbitPal/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/BORGOD-CL/OrbitPal/actions/workflows/test.yml)
 ![Hardware](https://img.shields.io/badge/ESP32--S3-466%C3%97466-72dfc0?style=flat-square)
@@ -48,6 +48,8 @@
 试试轻点任务卡关注会话，或在日历页轻点天气查看预报、双击倒计时看烟花。[完整操作表](docs/FIELD.md)
 
 ## 按住说话，松手核对
+
+备忘录能听写，设备却显示「转写错误」？先做[一分钟语音自检](docs/FAQ.md#speech)，查看退出码 2、127 和模型下载问题。
 
 下图和封面均取自 LVGL 模拟器，使用示例任务、天气与昵称。录音通过 USB 或已配对的蓝牙传到 Mac 本地转写。自动填入不可用时，可从剪贴板粘贴。
 
