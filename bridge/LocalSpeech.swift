@@ -8,7 +8,7 @@ import Speech
         let module = SpeechTranscriber(locale:locale, preset:.transcription)
         let engine = SpeechAnalyzer(modules:[module])
         let data=FileHandle.standardInput.readDataToEndOfFile()
-        guard data.count >= 8000 && data.count <= 640000 else {exit(3)}
+        guard data.count >= 8000 && data.count <= 662400 else {exit(3)}
         let fmt = AVAudioFormat(commonFormat:.pcmFormatInt16,sampleRate:16000,channels:1,interleaved:false)!
         let n=AVAudioFrameCount(data.count/2)
         let buf=AVAudioPCMBuffer(pcmFormat:fmt,frameCapacity:n)!

@@ -24,6 +24,12 @@ A tiny AMOLED desk companion for Codex & Qoder.
 项目基于微雪 **ESP32-S3-Touch-AMOLED-1.75C**。同一套界面生成两款独立固件，分别适配 Codex 和 Qoder。当前主机端以 macOS 为主。下图均来自 LVGL 模拟器，使用示例任务、天气和昵称。
 
 <a id="experience"></a>
+**[1.0 RC1 · 安装、验收与回退](docs/RC1.md)**　Codex 与 Qoder Desktop 各用一套固件，共用 Mac 菜单栏应用。
+
+| 按住 BOOT · 录音 | 松手 · 本地转写 | 核对草稿 | Qoder Desktop |
+|:---:|:---:|:---:|:---:|
+| ![](docs/en_voice.png) | ![](docs/en_transcribe.png) | ![](docs/zh_draft.png) | ![](docs/qoder-tasks.png) |
+
 ## 01　四个页面，一次只回答一个问题
 
 | 今日概览 | 主页 | Agent 任务 | 日历与天气 |
@@ -93,7 +99,6 @@ flowchart LR
     M["BOOT + ES7210"]
   end
   B -->|USB CDC| F
-  M -->|USB 麦克风| A
   M -->|CDC 录音| D
   S["SDL 模拟数据"] -.-> G
 ```
@@ -101,7 +106,7 @@ flowchart LR
 | 设计选择 | 主要取舍 | 阅读入口 |
 |---|---|---|
 | 两个固件，共用 UI | 编译时选择平台，换平台要重刷应用 | [构建配置](firmware/platformio.ini) |
-| USB 复合设备 | 同线传状态和语音，区分实时麦克风与本地转写 | [录音](firmware/src/voice.cpp) · [Mac 桥接](bridge/talk.py) |
+| USB CDC | 松开 BOOT 后传输录音，在 Mac 上转写 | [录音](firmware/src/voice.cpp) · [Mac 桥接](bridge/talk.py) |
 | 主题单独分区 | 头像常驻，动画复用缓冲，升级应用可保留资源 | [加载器](firmware/src/assets_pack.cpp) · [主题表](firmware/src/theme.cpp) |
 | 电池走时 | 浅睡保留时钟，完全失电后需校时，长时漂移待测 | [原理图与 RTC 调查](docs/OFFLINE-0.13.md) |
 

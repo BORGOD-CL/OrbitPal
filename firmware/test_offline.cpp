@@ -11,6 +11,8 @@ int main(){
         IdleConditions gate{bool(x&1),bool(x&2),bool(x&4),bool(x&8),bool(x&16),bool(x&32),bool(x&64),bool(x&128)};
         assert(gate.mayNap()==(x==7));
     }
+    assert(!refreshAnchor(899999,0)&&refreshAnchor(900000,0));
+    assert(refreshAnchor(uint32_t(0xfffffff0u+900000u),0xfffffff0u));
     ClockAnchor t{};
     constexpr uint64_t now=1798545205000000ULL;
     t.set(now,5000000);

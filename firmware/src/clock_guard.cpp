@@ -15,6 +15,7 @@ static void checkpoint(){
     struct timeval tv;gettimeofday(&tv,nullptr);
     if(tv.tv_sec>=1704067200)anchor.set((uint64_t)tv.tv_sec*1000000+tv.tv_usec,esp_rtc_get_time_us());
 }
+void clockCheckpoint(){checkpoint();}
 void clockHostSync(){hostMs=millis();checkpoint();}
 bool clockManual(time_t value){
     if(value<1704067200 || value>=4102444800LL || (hostMs && millis()-hostMs<15000))return false;

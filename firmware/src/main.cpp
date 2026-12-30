@@ -64,7 +64,7 @@ static void goHome() {
 }
 static lv_obj_t* dialScreen = nullptr;
 
-static bool swiped=false;
+static bool swiped=false,manualIdle=false;
 static void gestureCb(lv_event_t*) {
     if(swiped || sleeping || voiceBusy() || lv_screen_active()!=dialScreen)return;
     auto d=lv_indev_get_gesture_dir(lv_indev_active());
@@ -127,6 +127,10 @@ void setup() {
     displaySetBrightness(settingsGet().brightness);
     dialInit();
     standbyInit();
+    dialBindIdle([](){
+        if(swiped||sleeping||voiceBusy()||standbyActive())return;
+        tapCount=0;manualIdle=true;standbyEnterMs=millis();standbyShow();
+    });
     themeWallInit();
     settingsInit();
     settingsSetLink("OFFLINE");
@@ -189,10 +193,8 @@ void loop() {
 #ifdef QW_DEBUG
         DBG_PRINT("[dbg] frame ok state=%d id=%u\n", (int)f.state, f.frame_id);
 #endif
-#ifdef WATCH_CODEX
         bool newBridge=!everFrame || f.frame_id<=last.frame_id || got!=LINK_USB || !last.tasks.present;
         bool moreDone=f.today_done>last.today_done;
-#endif
         last = f;
         lastFrameMs = millis();
         everFrame = true;
@@ -223,15 +225,11 @@ void loop() {
             settingsGet().usbAlways,settingsGet().batteryAlways,keepDisplayOn(settingsGet(),plugged,battery),
             settingsGet().volume,settingsGet().alerts,settingsGet().quietNight);
         }
-#ifdef WATCH_CODEX
         DBG_PRINT("TASKS count=%u pin=%u unread=%u\n",f.tasks.count,dialPinned(),dialUnread());
-#endif
         if (f.has_meta) metaSet(f.meta_owner, f.meta_serial, f.meta_fw);
         metaSetTeam(f.team, f.team_count);
         dialSetCron(f.cron_fail);
-#ifdef WATCH_CODEX
         dialTasks(f.tasks,newBridge,moreDone);
-#endif
         dialSetDone(f.today_done);
         bool sessChanged = f.session_count != shownSessCount ||
                            memcmp(f.session_states, shownSessStates, f.session_count) != 0;
@@ -323,20 +321,23 @@ void loop() {
        && lv_screen_active()!=dialScreen && min(now-displayRawTouchMs(),now-testWake)>=uint32_t(settingsGet().standby_wait_s)*1000){
         goHome();testWake=now;
     }
-    PolicyAction act = policyNext(settingsGet(), standbyActive(), sleeping,
+    if(!standbyActive())manualIdle=false;
+    PolicyAction act = manualIdle && always ? POL_NONE : policyNext(settingsGet(), standbyActive(), sleeping,
                                   newyearPreviewActive() ? 0 : min(now - displayRawTouchMs(), now - testWake),
                                   standbyActive() ? now - standbyEnterMs : 0,always,manualSleep);
     if (act == POL_STANDBY) { if(newyearScreenActive()){newyearExitToDial();dialHome();} standbyEnterMs = now; standbyShow(); }
     else if (act == POL_SLEEP) { if(standbyActive())standbyHide();sleeping = true; displaySetSleep(true); displaySetBrightness(0); }
     else if (act == POL_WAKE) { if(standbyActive())standbyHide();sleeping = false; displaySetSleep(false); displaySetBrightness(settingsGet().brightness); }
-    if (standbyActive() && touchMs > standbyEnterMs) standbyHide();
+    if (standbyActive() && (int32_t)(touchMs-standbyEnterMs)>0){
+        if(lv_indev_get_next(nullptr))lv_indev_wait_release(lv_indev_get_next(nullptr));
+        standbyHide();tapCount=0;testWake=now;
+    }
     if (now - lastTickMs >= 1000) {
         lastTickMs = now;
         clockService();
         if(!sleeping){
             if(settingsActive())settingsRefreshValues();
-            dialTick();
-            if(standbyActive())standbyTick();
+            if(standbyActive())standbyTick();else dialTick();
             if(newyearScreenActive())newyearTick();
         }
     }

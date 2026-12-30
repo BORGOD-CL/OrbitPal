@@ -25,3 +25,6 @@ void dialSwipe(int x, int y);
 void dialHome();
 
 int dialPage();
+
+void dialBindIdle(void (*fn)());
+const void* dialPortrait();

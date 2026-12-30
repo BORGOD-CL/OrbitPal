@@ -70,10 +70,67 @@ func dictationStart(_ input:AXUIElement) -> (AXUIElement, AXUIElement)? {
     }
     return nil
 }
+// Codex uses a rich-text composer. AXSelectedText can report success without
+// updating its document. Use the app's own Edit > Paste, never a global key.
+func pasteItem() -> AXUIElement? {
+    guard let app=NSWorkspace.shared.frontmostApplication, app.bundleIdentifier==bundle,
+          let bar=attr(AXUIElementCreateApplication(app.processIdentifier),kAXMenuBarAttribute),
+          CFGetTypeID(bar)==AXUIElementGetTypeID() else{return nil}
+    func children(_ e:AXUIElement) -> [AXUIElement] {
+        attr(e,kAXChildrenAttribute) as? [AXUIElement] ?? []
+    }
+    var items=[AXUIElement]()
+    for edit in children(bar as! AXUIElement) where ["Edit","编辑","編輯"].contains(attr(edit,kAXTitleAttribute) as? String ?? "") {
+        for menu in children(edit) {
+            for item in children(menu) {
+                guard ["Paste","粘贴","貼上"].contains(attr(item,kAXTitleAttribute) as? String ?? ""),
+                      (attr(item,"AXMenuItemCmdChar") as? String)?.uppercased()=="V",
+                      attr(item,"AXMenuItemCmdModifiers") as? Int == 0,
+                      attr(item,kAXEnabledAttribute) as? Bool == true else{continue}
+                items.append(item)
+            }
+        }
+    }
+    return items.count==1 ? items[0] : nil
+}
+
+func copyDraft(_ text:String, to board:NSPasteboard) -> Int? {
+    board.clearContents()
+    guard board.setString(text,forType:.string) else{return nil}
+    return board.changeCount
+}
+func expectedDraft(_ original:String, _ selection:CFRange, _ text:String) -> String? {
+    let s=original as NSString
+    guard selection.location>=0,selection.length>=0,selection.location<=s.length,
+          selection.length<=s.length-selection.location else{return nil}
+    return s.replacingCharacters(in:NSRange(location:selection.location,length:selection.length),with:text)
+}
+func deliverDraft(_ text:String) -> String {
+    let board=NSPasteboard.general
+    guard let version=copyDraft(text,to:board) else{return "empty"}
+    guard let start=target, let item=pasteItem(), let current=editor(), CFEqual(start,current),
+          attr(current,kAXRoleAttribute) as? String=="AXTextArea",
+          let before=attr(current,kAXValueAttribute) as? String,
+          let selected=attr(current,kAXSelectedTextRangeAttribute),
+          CFGetTypeID(selected)==AXValueGetTypeID() else{return "copied"}
+    var range=CFRange()
+    guard AXValueGetValue(selected as! AXValue,.cfRange,&range),
+          let expected=expectedDraft(before,range,text), expected != before,
+          board.changeCount==version, let focus=editor(), CFEqual(focus,start),
+          AXUIElementPerformAction(item,kAXPressAction as CFString) == .success else{return "copied"}
+    // Wait for the editor to commit the paste. Never retry an uncertain paste.
+    for _ in 0..<12 {
+        usleep(60000)
+        guard let focus=editor(),CFEqual(start,focus) else{break}
+        if attr(focus,kAXValueAttribute) as? String == expected {return "inserted"}
+    }
+    return "copied"
+}
+
 if CommandLine.arguments.contains("--diagnose") {
     let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle
     let control = target.flatMap(dictationStart) != nil
-    print("accessibility=\(AXIsProcessTrusted()) foreground=\(front) composer=\(target != nil) watchDefault=\(watchInput()) dictateButton=\(control)")
+    print("accessibility=\(AXIsProcessTrusted()) foreground=\(front) composer=\(target != nil) watchDefault=\(watchInput()) dictateButton=\(control) pasteMenu=\(pasteItem() != nil)")
     exit(0)
 }
 func nativeSession(_ input:AXUIElement) -> Bool {
@@ -107,10 +164,4 @@ if CommandLine.arguments.contains("--native") {
 }
 
 guard let text=readLine(), !text.isEmpty else {exit(0)}
-if let start=target, let current=editor(), CFEqual(start,current),
-   AXUIElementSetAttributeValue(current,kAXSelectedTextAttribute as CFString,text as CFString) == .success {
-    print("inserted")
-} else {
-    NSPasteboard.general.clearContents()
-    print(NSPasteboard.general.setString(text,forType:.string) ? "copied" : "empty")
-}
+print(deliverDraft(text))

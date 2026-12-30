@@ -51,6 +51,54 @@ def sample(hooks):
         stats.setdefault('done',done)
     return stats
 
+class DesktopTasks:
+    """One ephemeral number per session. Never query titles, payloads or paths."""
+    def __init__(self,hooks):
+        self.hooks=hooks
+        self.rows={}
+        self.serial=0
+
+    def snapshot(self):
+        seen={}
+        now=time.time()
+        if DB_PATH.exists():
+            try:
+                with closing(open_ro(DB_PATH)) as db:
+                    for sid,ts in db.execute("""
+                        SELECT a.session_id,a.observed_at FROM chat_session_active_turns a
+                        JOIN chat_sessions s USING(session_id)
+                        WHERE s.deleted_at IS NULL AND s.archived=0 AND s.session_kind='standard'
+                          AND a.observed_at>=? ORDER BY a.observed_at DESC LIMIT 72
+                    """,(int(now*1000)-SESSION_ACTIVE_TTL_MS,)):
+                        if isinstance(sid,str) and sid and isinstance(ts,(int,float)):
+                            seen[slot_id(sid)]=('R',min(now,ts/1000))
+            except sqlite3.Error:
+                pass
+        stats=sample(self.hooks)
+        for key,(state,done) in self.hooks.task_states().items():
+            if state=='idle' and not done:
+                seen.pop(key,None)
+                self.rows.pop(key,None)
+                continue
+            seen[key]=({'idle':'D','error':'F','awaiting':'W','running':'R'}[state],now)
+        for key,(code,ts) in seen.items():
+            prev=self.rows.get(key)
+            if prev is None:
+                self.serial+=1
+                prev=(self.serial,code,ts,ts)
+            number,old,start,end=prev
+            if code in 'RW':
+                if old not in 'RW':start=ts
+                end=now
+            elif old in 'RW':end=now
+            self.rows[key]=(number,code,start,end)
+        self.rows={k:v for k,v in self.rows.items() if k in seen or (v[1] in 'DF' and now-v[3]<86400)}
+        items=sorted(self.rows.values(),key=lambda r:({'W':0,'R':1}.get(r[1],2),-r[3],r[0]))[:8]
+        if items or not stats.get('active'):
+            stats.update(task_source='qoder',tasks=[(i,code,min(359999,max(0,int(end-start))),'')
+                                                     for i,code,start,end in items])
+        return stats
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--port',required=True)

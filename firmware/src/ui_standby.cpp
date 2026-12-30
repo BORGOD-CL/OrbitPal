@@ -7,6 +7,10 @@ LV_FONT_DECLARE(font_cjk_24)
 #include "ui_standby.h"
 #include "assets_pack.h"
 #include "settings_store.h"
+#include "ui_orbit.h"
+#include "ui_dial.h"
+#include "theme.h"
+#include <cstring>
 
 // 每状态 3 个 GIF 随机循环（V6b）：进待机随机选 + 每 20s 轮换
 static const char* STATE_GIFS[4][3] = {
@@ -30,7 +34,7 @@ static uint32_t lastRotMs = 0;
 static lv_image_dsc_t curDsc[8];
 static const void* curPtrs[8];
 
-static lv_obj_t* statusLabel;
+static lv_obj_t *statusLabel,*avatar;
 static uint32_t stateColor(QState s){return watchColor(s);}
 
 static void breathCb(void* var, int32_t v) {
@@ -120,23 +124,26 @@ void standbyInit() {
     lv_obj_set_style_arc_rounded(arc, false, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(arc, lv_color_hex(0x1A1A1A), LV_PART_MAIN);
 
+    lv_obj_add_event_cb(scr,orbitTicks,LV_EVENT_DRAW_MAIN,nullptr);
+    avatar=lv_image_create(scr);lv_obj_center(avatar);lv_image_set_scale(avatar,340);
+    lv_obj_add_flag(avatar,LV_OBJ_FLAG_HIDDEN);
     anim = lv_animimg_create(scr);
     lv_obj_set_size(anim, 256, 256);
-    lv_obj_align(anim, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_align(anim, LV_ALIGN_CENTER,0,-3);
     lv_obj_add_event_cb(anim, readyCb, LV_EVENT_READY, nullptr);
 
     ph = assetsPlaceholderCreate(scr, 256);
     lv_obj_align(ph, LV_ALIGN_CENTER, 0, -10);
 
     clockLab = lv_label_create(scr);
-    lv_obj_set_style_text_font(clockLab, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(clockLab, lv_color_hex(0xAAAAAA), 0);
-    lv_obj_align(clockLab, LV_ALIGN_CENTER, 0, -165);
+    lv_obj_set_style_text_font(clockLab, &lv_font_montserrat_48, 0);
+    lv_obj_set_style_text_color(clockLab, lv_color_hex(0xf0f6ff), 0);
+    lv_obj_align(clockLab, LV_ALIGN_CENTER, 0, -151);
 
     lastRotMs = lv_tick_get();
     statusLabel=lv_label_create(scr);
     lv_obj_set_style_text_font(statusLabel,&lv_font_montserrat_24,0);
-    lv_obj_align(statusLabel,LV_ALIGN_CENTER,0,164);
+    lv_obj_align(statusLabel,LV_ALIGN_CENTER,0,151);
     standbySetState(ST_OFFLINE);
     standbyTick();
 }
@@ -144,9 +151,11 @@ void standbyInit() {
 void standbySetState(QState s) {
     QState prev = cur;
     cur = s;
+    if(!standbyActive())return;
+    lv_anim_delete(anim,nullptr);
     lv_obj_set_style_text_font(statusLabel,settingsGet().chinese?&font_cjk_24:&lv_font_montserrat_24,0);
     lv_label_set_text(statusLabel,watchStatus(s));
-    lv_obj_set_style_text_color(statusLabel,lv_color_hex(watchColor(s)),0);
+    orbitCapsule(statusLabel,watchColor(s));
     if (s == ST_AWAITING) {
         lv_obj_set_style_arc_color(arc, lv_color_hex(stateColor(s)), LV_PART_INDICATOR);
         breathStart();
@@ -154,10 +163,19 @@ void standbySetState(QState s) {
         breathStop();
         lv_obj_set_style_arc_color(arc, lv_color_hex(stateColor(s)), LV_PART_INDICATOR);
     }
+    if(themeCurrent()>0 && dialPortrait()){
+        lv_obj_add_flag(anim,LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(ph,LV_OBJ_FLAG_HIDDEN);
+        lv_image_set_src(avatar,dialPortrait());
+        lv_obj_remove_flag(avatar,LV_OBJ_FLAG_HIDDEN);
+        orbitMove(avatar,settingsGet().breath?6:0,s==ST_RUNNING?850:1600,true);
+        return;
+    }
+    lv_obj_add_flag(avatar,LV_OBJ_FLAG_HIDDEN);
     // 完成瞬间（running/awaiting → idle）播 OK 一遍再回落
     if ((prev == ST_RUNNING || prev == ST_AWAITING) && s == ST_IDLE) {
         okPending = true;
-        loadGif("OK", 1);
+        lastRotMs=lv_tick_get();loadGif("OK", 1);
         return;
     }
     okPending = false;
@@ -173,9 +191,11 @@ void standbyTick() {
     localtime_r(&now, &t);
     char buf[16];
     strftime(buf, sizeof(buf), "%H:%M", &t);
-    lv_label_set_text(clockLab, t.tm_year<120?WATCH_TITLE:buf);
+    const char* clock=t.tm_year<120?WATCH_TITLE:buf;
+    if(strcmp(clock,lv_label_get_text(clockLab)))lv_label_set_text(clockLab,clock);
+    if(okPending && lv_tick_get()-lastRotMs>1200)readyCb(nullptr);
     // 每 20s 轮换同状态另一个 GIF
-    if (standbyActive() && cur != ST_OFFLINE && lv_tick_get() - lastRotMs >= 20000) {
+    if (standbyActive() && !themeCurrent() && !okPending && cur != ST_OFFLINE && lv_tick_get() - lastRotMs >= 20000) {
         lastRotMs = lv_tick_get();
         int idx = (int)cur;
         int next = rand() % 3;
@@ -185,6 +205,11 @@ void standbyTick() {
     }
 }
 
-void standbyShow() { lv_obj_set_style_text_font(statusLabel,settingsGet().chinese?&font_cjk_24:&lv_font_montserrat_24,0);lv_label_set_text(statusLabel,watchStatus(cur));lv_screen_load(scr); }
-void standbyHide() { lv_screen_load(dialScr); }
+void standbyShow() {
+    lv_screen_load(scr);lastRotMs=lv_tick_get();standbySetState(cur);standbyTick();
+}
+void standbyHide() {
+    okPending=false;breathStop();lv_anim_delete(anim,nullptr);
+    orbitMove(avatar,0,0,false);lv_screen_load(dialScr);dialTick();
+}
 bool standbyActive() { return lv_screen_active() == scr; }

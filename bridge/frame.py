@@ -45,6 +45,11 @@ class HooksState:
         count=max(legacy=='running',sum(v=='running' for v in merged.values()))
         return state,min(8,int(count)),done
 
+    def task_states(self):
+        with self._lock:
+            now=time.monotonic()
+            return {key:(state,key in self._done) for key,(state,end) in self._slots.items() if end>now}
+
     def waiting_slots(self):
         with self._lock:
             now=time.monotonic()

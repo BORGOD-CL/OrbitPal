@@ -5,7 +5,23 @@
 #include <cstring>
 #include <cstdio>
 #include "src/voice_guard.h"
+#include "src/voice_meter.h"
 int main(){
+    VoiceMeter m;
+    auto window=[&](int base,int amplitude){
+        for(int i=0;i<640;i++)m.feed(base+(i%2?amplitude:-amplitude));
+        return m.at(32);
+    };
+    assert(window(300,0)==0);
+    auto soft=window(100,200), loud=window(100,9000);
+    assert(soft>0 && loud>soft && loud<100);
+    assert(window(0,32767)==100);
+    for(int i=0;i<40;i++)window(0,0);
+    assert(m.at(32)==0);
+    m=VoiceMeter{};
+    for(int i=0;i<640;i++)m.feed(i?0:32000);
+    assert(m.at(32)<100);
+
     assert(!nativeLinkLost(false,false,true,3499,3499));
     assert(nativeLinkLost(false,false,true,3500,3500));
     assert(!nativeLinkLost(false,true,true,3500,3500));
@@ -32,7 +48,9 @@ int main(){
     }
 #ifdef WATCH_CODEX
     auto c=parseFrame(R"({"tasks":"2,R,7,Test","codex":{"state":"running"}})");
-    assert(c.valid && c.tasks.present && c.tasks.items[0].id==2);
+#else
+    auto c=parseFrame(R"({"tasks":"2,R,7,Test","qoder":{"state":"running"}})");
 #endif
+    assert(c.valid && c.tasks.present && c.tasks.items[0].id==2);
     puts(WATCH_TITLE " OK");
 }

@@ -6,6 +6,8 @@
 #include <esp_bt.h>
 #include <tusb.h>
 #include "battery_sleep.h"
+#include "clock_guard.h"
+#include "offline_policy.h"
 #include "power_axp.h"
 #include "display.h"
 #include "pins.h"
@@ -31,6 +33,8 @@ bool batteryNap(BleTransport& bt,WifiTransport& net){
         bool touchOk=touchReady() && gpio_get_level(touch)==1 &&
                      gpio_wakeup_enable(touch,GPIO_INTR_LOW_LEVEL)==ESP_OK;
         if(keyOk && esp_sleep_enable_gpio_wakeup()==ESP_OK){
+            clockCheckpoint();
+            uint32_t snapshotMs=millis();
             while(!powerPlugged() && powerOnline() && !tud_cdc_connected()){
                 if(powerKeyShortPressed() || digitalRead(0)==LOW || (touchOk && !gpio_get_level(touch))){wake=true;break;}
                 if(esp_sleep_enable_timer_wakeup(touchOk?800000:120000)!=ESP_OK){errors++;break;}
@@ -40,6 +44,9 @@ bool batteryNap(BleTransport& bt,WifiTransport& net){
                 totalUs+=esp_timer_get_time()-before;count++;
                 esp_sleep_wakeup_cause_t cause=esp_sleep_get_wakeup_cause();
                 if(cause==ESP_SLEEP_WAKEUP_GPIO){wake=true;break;}
+                if(refreshAnchor(millis(),snapshotMs)){
+                    clockCheckpoint();snapshotMs=millis();
+                }
                 displayPollWake();
                 if(displayRawTouchMs() && millis()-displayRawTouchMs()<100){wake=true;break;}
                 delay(1);

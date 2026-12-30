@@ -13,7 +13,7 @@ def frame(platform, snapshot, seq):
         if type(value) is not int or not 0<=value<=maximum: raise ValueError(key)
         return value
     extra={}
-    if platform=='codex' and 'tasks' in snapshot:
+    if 'tasks' in snapshot and (platform=='codex' or snapshot.get('task_source')=='qoder'):
         packed=[]
         for number,code,seconds,alias in snapshot['tasks'][:8]:
             if type(number)!=int or not 1<=number<=99999 or type(seconds)!=int or not 0<=seconds<=359999:

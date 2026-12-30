@@ -6,6 +6,7 @@
 #include <initializer_list>
 #include <cstring>
 #include "ui_dial.h"
+#include "ui_orbit.h"
 #include "theme.h"
 #include "watch_i18n.h"
 LV_FONT_DECLARE(font_cjk_24)
@@ -15,6 +16,7 @@ LV_FONT_DECLARE(font_cjk_36)
 LV_FONT_DECLARE(font_clock_80)
 LV_FONT_DECLARE(font_cjk_16)
 namespace {
+void (*openIdle)()=nullptr;
 lv_obj_t *face,*portrait,*digits,*calendar,*stateLine,*detail,*rim,*dots[4],*info,*heading,*value,*caption,*more;
 lv_image_dsc_t bitmap[8]{};
 unsigned page=0, active=0, done=0, failed=0;
@@ -150,7 +152,7 @@ void makeTaskPanel(lv_obj_t* root){
     lv_obj_add_event_cb(taskButton,taskTap,LV_EVENT_SHORT_CLICKED,(void*)3);
     taskHint=label(taskButton,&font_cjk_16,0,0xffd675);
     badge=label(face,&lv_font_montserrat_16,-129,0xffd675);
-    lv_obj_align(badge,LV_ALIGN_CENTER,103,-129);
+    lv_obj_align(badge,LV_ALIGN_CENTER,99,-105);
     hide(badge,true);
 }
 void statusDuration(){
@@ -191,17 +193,17 @@ void render(){
     for(auto o:{heading,detail,more,calendar})lv_obj_set_style_text_font(o,zh?&font_cjk_16:&lv_font_montserrat_16,0);
     bool offline=s==ST_OFFLINE;
     static QState old=ST_OFFLINE;
-    if(old!=s){if(!tasks.present && old!=ST_OFFLINE)notice(s);since=lv_tick_get();old=s;}
+    if(old!=s){if(!page && !reading && lv_screen_active()==lv_obj_get_screen(face) && settingsGet().breath)orbitMove(portrait,s==ST_AWAITING?9:5,240,false);if(!tasks.present && old!=ST_OFFLINE)notice(s);since=lv_tick_get();old=s;}
     unsigned c=watchColor(s);
     lv_obj_set_style_border_color(rim,lv_color_hex(c),0);
-    lv_obj_set_style_border_width(rim,s==ST_AWAITING||s==ST_ERROR?7:3,0);
+    lv_obj_set_style_border_width(rim,s==ST_AWAITING||s==ST_ERROR?5:2,0);
     lv_obj_set_style_border_opa(rim,offline?110:220,0);
-    lv_obj_set_style_text_color(stateLine,lv_color_hex(c),0);
+    orbitCapsule(stateLine,c);
     hide(face,page!=0);drawTasks();
     hide(badge,!unread);
     if(unread)lv_label_set_text_fmt(badge,"+%u",unread);
     char b[72];
-    snprintf(b,sizeof b,"%s   /   %s",WATCH_TITLE,watchStatus(s));put(stateLine,b);
+    snprintf(b,sizeof b,"%s  /  %s",WATCH_TITLE,watchStatus(s));put(stateLine,b);
     if(canUndo)put(detail,trWatch("Tap to undo","单击撤销"));
     else if(offline)put(detail,trWatch("Waiting for Mac","等待连接"));
     else if(toast[0] && lv_tick_get()-toastAt<5000)put(detail,toast);
@@ -259,23 +261,30 @@ void dialBattery(int pct,bool plugged,bool charging){
     if(!cell)return;
     char s[32];
     if(pct<0)snprintf(s,sizeof s,"%s",plugged?"USB":"--%");
-    else snprintf(s,sizeof s,"%s%d%%",charging?"+ ":plugged?"USB ":"",pct);
+    else snprintf(s,sizeof s,"%s%d%%",charging?"USB +":plugged?"USB ":"",pct);
     put(cell,s);
     lv_obj_set_style_text_color(cell,lv_color_hex(pct<0?muted:charging?0x73e6bc:pct<=10?0xff6058:pct<=20?0xffcd68:muted),0);
 }
+void dialBindIdle(void (*fn)()){openIdle=fn;}
+const void* dialPortrait(){return lv_image_get_src(portrait);}
 void dialInit(){
     auto root=lv_screen_active();
     lv_obj_remove_flag(root,LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(root,lv_color_hex(0),0);
     rim=layer(root,440);lv_obj_set_style_radius(rim,LV_RADIUS_CIRCLE,0);
-    face=layer(root,466);info=layer(root,466);
-    cell=label(face,&lv_font_montserrat_16,-201,muted);
-    portrait=lv_image_create(face);lv_obj_align(portrait,LV_ALIGN_CENTER,0,-122);
-    lv_image_set_scale(portrait,216);
-    digits=label(face,&font_clock_80,2);
-    calendar=label(face,&lv_font_montserrat_16,62,muted);
-    stateLine=label(face,&lv_font_montserrat_24,110);
-    detail=label(face,&lv_font_montserrat_16,145,muted);
+    face=layer(root,466);lv_obj_add_event_cb(face,orbitTicks,LV_EVENT_DRAW_MAIN,nullptr);info=layer(root,466);
+    cell=label(face,&lv_font_montserrat_16,-184,muted);
+    portrait=lv_image_create(face);lv_obj_align(portrait,LV_ALIGN_CENTER,0,-105);
+    lv_image_set_scale(portrait,198);
+    lv_obj_add_flag(portrait,LV_OBJ_FLAG_CLICKABLE);lv_obj_add_flag(portrait,LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_remove_flag(portrait,LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(portrait,[](lv_event_t*){
+        if(openIdle && !dialPage() && !dialUndoActive())openIdle();
+    },LV_EVENT_SHORT_CLICKED,nullptr);
+    digits=label(face,&font_clock_80,5);
+    calendar=label(face,&lv_font_montserrat_16,61,muted);
+    stateLine=label(face,&lv_font_montserrat_24,109);
+    detail=label(face,&lv_font_montserrat_16,151,muted);
     for(int i=0;i<4;i++){
         dots[i]=layer(root,6);lv_obj_align(dots[i],LV_ALIGN_CENTER,(i-1)*24-12,178);
         lv_obj_set_style_radius(dots[i],4,0);lv_obj_set_style_bg_opa(dots[i],255,0);
@@ -336,6 +345,7 @@ void dialHome(){if(reading)dialMessages();if(newyearScreenActive())newyearExitTo
 void dialSwipe(int x,int){
     if(lv_indev_active())lv_indev_wait_release(lv_indev_active());
     if(reading){dialMessages();return;}if(!x)return;
+    orbitMove(portrait,0,0,false);
     canUndo=false;
     const int next[]={1,3,0,2},prev[]={2,0,3,1};
     page=x<0?next[page]:prev[page];

@@ -13,3 +13,8 @@ struct ClockAnchor {
         return wall+(r-rtc);
     }
 };
+
+// Keep RTC RAM warm during a long continuous battery nap, without writing flash.
+inline bool refreshAnchor(uint32_t now,uint32_t previous){
+    return uint32_t(now-previous)>=900000;
+}

@@ -3,6 +3,7 @@
 #ifdef ARDUINO
 time_t savedClock();
 void clockService();
+void clockCheckpoint();
 int clockProbe();
 void clockHostSync();
 bool clockManual(time_t now);

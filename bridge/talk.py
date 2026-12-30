@@ -6,7 +6,9 @@ import serial
 from watch_usb import frame
 from serial_push import encode_usb
 from weather7 import Weather
-HERE=Path(__file__).resolve().parent
+BUNDLED=bool(getattr(sys,'frozen',False))
+HERE=Path(sys.executable if BUNDLED else __file__).resolve().parent
+CONFIG=Path.home()/'Library/Application Support/OrbitPal' if BUNDLED else HERE
 def incomplete(text,seconds):
     units=sum(c.isalnum() for c in text)
     return units==0 or (seconds>=1.45 and units<=2) or (seconds>=3 and units<seconds*1.15)
@@ -43,7 +45,7 @@ class Speech:
                     self.reason='short'
             except (OSError,subprocess.TimeoutExpired,UnicodeError):pass
         if self.model is None:
-            if os.getenv('WATCH_INSTALL_FALLBACK')=='1':
+            if not BUNDLED and os.getenv('WATCH_INSTALL_FALLBACK')=='1':
                 import importlib.util,shutil
                 if not all(importlib.util.find_spec(k) for k in ('faster_whisper','opencc')):
                     cmd=['uv','pip','install','--python',sys.executable] if shutil.which('uv') else [sys.executable,'-m','pip','install']
@@ -134,6 +136,7 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
     capable=False
     in_native=False
     received_status=False
+    acknowledged=time.monotonic()
     seq=0;next_push=0;week=None;target=None;pending='ready';buf=b'';record=None;timeout=0
     def close_target():
         nonlocal target,record,in_native
@@ -153,6 +156,9 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
     try:
         while True:
             now=time.monotonic()
+            if not record and now-acknowledged>16 and pending=='ready':
+                print('Device timeout',flush=True)
+                raise OSError('No matching firmware reply')
             if record and now>timeout:close_target();pending='packet';next_push=0
             if review_slots and not record:
                 slots=review_slots()
@@ -164,7 +170,7 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                 stats=read_stats()
                 if chime:
                     cue=tone.update(stats,now,record is not None or pending!='ready')
-                    if cue and (platform=='codex' or cue=='ding'):
+                    if cue:
                         pending=cue
                 msg=frame(platform,stats,seq);msg['ptt']=pending
                 if wx.payload and week!=wx.payload:wx.attach(msg)
@@ -178,14 +184,17 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
             while b'\n' in buf:
                 line,buf=buf.split(b'\n',1);line=line.strip()
                 if line.startswith(b'BSI '):
-                    if not line.startswith(b'BSI '+platform.encode()+b' '):raise RuntimeError('firmware mismatch')
+                    if not line.startswith(b'BSI '+platform.encode()+b' '):
+                        print('Profile mismatch',flush=True)
+                        raise OSError('firmware mismatch')
+                    acknowledged=time.monotonic()
                     if 'wx7' in msg and (' wx='+msg['wx7'].split(',')[1]+' ').encode() in line:week=msg['wx7']
                     if not received_status and b' before=' in line:
                         received_status=True
                         import re
                         stats={k:int(v) for k,v in re.findall(r'(\w+)=(-?\d+)',line.decode('ascii',errors='ignore'))}
                         before=stats.get('before',0)
-                        print("On reconnect", {k:stats.get(k) for k in ('up','reset','bat','mv','chg','naps','secs','errs','rec','busy')},
+                        print("On reconnect", {k:stats.get(k) for k in ('up','reset','bat','mv','chg','naps','secs','errs','rec','busy','s','page','asleep')},
                               "clock offset seconds",before-stats.get('epoch',before) if before>=1704067200 else 'unknown',flush=True)
                     if seq<=3 or seq%120==0:print("watch connected",platform,"weather saved",bool(week),flush=True)
                 if line.startswith(b'MIC_TIMING ') and record:
@@ -198,6 +207,7 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                     capable=False
                     args=[str(HERE/'VoiceDraft')]+(['--native'] if attempt else [])+[platform]
                     target=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+                    if not attempt:print("Voice route local",flush=True)
                     if attempt:
                         if not select.select([target.stdout],[],[],1.5)[0]:
                             close_target();pending='manual';next_push=0
@@ -257,7 +267,7 @@ def main():
     ap.add_argument('--native-dictation',action='store_true',help='Opt in to Codex dictation via enabled Accessibility controls')
     ap.add_argument('--aliases',type=Path,help='Local JSON mapping of Codex session IDs to short display labels')
     args=ap.parse_args()
-    if args.chime is None:args.chime=args.platform=='codex'
+    if args.chime is None:args.chime=True
     if args.native_dictation and (args.platform!='codex' or args.clipboard_only):
         ap.error('Native dictation requires Codex without --clipboard-only')
     if args.clipboard_only:
@@ -277,9 +287,9 @@ def main():
             counter.waiting=hooks.waiting_slots
             stats=with_review(stats,hooks)
     else:
-        from qoder_local import HooksState,start_hooks_server,sample
+        from qoder_local import HooksState,start_hooks_server,DesktopTasks
         hooks=HooksState();server=start_hooks_server(hooks)
-        stats=lambda:sample(hooks)
+        stats=DesktopTasks(hooks).snapshot
     if args.status:stats=monitor(stats)
     speech=Speech();wx=Weather()
     print('Local ASR ready',flush=True)
@@ -289,10 +299,23 @@ def main():
             try:
                 with serial.Serial(devices[0].device,115200,timeout=.05,write_timeout=1,exclusive=True) as port:
                     listen(port,args.platform,speech,stats,wx,args.chime,args.native_dictation,
-                           counter.waiting if args.platform=="codex" else None)
+                           counter.waiting if args.platform=="codex" else hooks.waiting_slots)
             except NativeDisconnect:
                 args.native_dictation=False
                 print('Native USB disconnected; using local ASR until bridge restart',flush=True)
-            except (OSError,serial.SerialException) as ex:print(type(ex).__name__,flush=True)
+            except (OSError,serial.SerialException) as ex:print('Bridge unavailable',type(ex).__name__,flush=True)
+        else:
+            print('Device missing' if not devices else 'Multiple devices',flush=True)
         time.sleep(2)
-if __name__=="__main__":main()
+if __name__=="__main__":
+    if sys.argv[1:]==['--doctor']:
+        import numpy
+        from codex_local import Counter
+        from qoder_local import DesktopTasks,HooksState
+        for name in ('LocalSpeech','VoiceDraft'):
+            if not os.access(HERE/name,os.X_OK):sys.exit('Missing '+name)
+        for profile in ('codex','qoder'):
+            data=encode_usb(frame(profile,dict(state='idle'),1))
+            assert json.loads(data)[profile]['state']=='idle'
+        print('OrbitPal bridge OK')
+    else:main()

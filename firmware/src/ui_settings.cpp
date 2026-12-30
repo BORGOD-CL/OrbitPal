@@ -297,11 +297,9 @@ void settingsInit() {
     langVal=rowValue(r,trWatch("English","中文"));
     lv_obj_set_style_text_color(langVal,lv_color_hex(0xffd675),0);
     lv_obj_add_event_cb(r,languageClick,LV_EVENT_CLICKED,nullptr);
-#ifdef WATCH_CODEX
     r=row(cont,"声音",false);
     SoundPage::summary=rowValue(r,"");
     lv_obj_add_event_cb(r,[](lv_event_t*){settingsSounds();},LV_EVENT_CLICKED,nullptr);
-#endif
     for(int i=0;i<2;i++){
         auto line=row(cont,i?"电池常亮 >20%":"USB 常亮",false);
         auto sw=lv_switch_create(line);

@@ -7,6 +7,7 @@
 #include <ctime>
 #include <string>
 #include "ui_dial.h"
+#include "ui_voice.h"
 #include "ui_standby.h"
 #include "ui_themewall.h"
 #include "theme.h"
@@ -105,7 +106,7 @@ int main(int argc, char** argv) {
     refresh(10);
 
     if(argc>1 && std::string(argv[1])=="duo"){
-        standbyInit();themeWallInit();settingsInit();newyearInit();coachInit();bootInit();
+        VoicePanel panel{};panel.init();standbyInit();themeWallInit();settingsInit();newyearInit();coachInit();bootInit();
         static int delta=0,step=0;
         auto pointer=lv_indev_create();
         lv_indev_set_type(pointer,LV_INDEV_TYPE_POINTER);
@@ -141,7 +142,6 @@ int main(int argc, char** argv) {
             if(settingsActive()){fprintf(stderr,"tap failed\n");exit(2);}
             lv_indev_delete(pointer);
             puts("settings swipe and tap passed");
-#ifdef WATCH_CODEX
             static int tx=0,ty=0;static bool pressed=false;
             auto tester=lv_indev_create();
             lv_indev_set_type(tester,LV_INDEV_TYPE_POINTER);
@@ -168,13 +168,11 @@ int main(int argc, char** argv) {
             if(settingsActive()){fprintf(stderr,"Return from sounds failed\n");exit(2);}
             lv_indev_delete(tester);
             puts("Display, sound and return taps passed");
-#endif
             coachShow(0);refresh(30);shoot(prefix,"guide");coachHide();
             dialApplyTheme(0);dialSetState(ST_OFFLINE);refresh(24);shoot(prefix,"offline");
             uint8_t sessions[]={QS_RUNNING,QS_RUNNING};
             dialSetSessions(2,sessions);dialSetDone(7);dialSetState(ST_RUNNING);
             dialBattery(78,true,true);refresh(20);shoot(prefix,"home");dialBattery(12,false,false);refresh(5);shoot(prefix,"low");
-#ifdef WATCH_CODEX
             TaskList demo{};
             if(!parseTasks(R"("3,W,431,API;2,R,125,Desktop;1,D,67,Docs;4,F,51,Build")",demo))exit(2);
             dialTasks(demo,true);dialSetState(ST_AWAITING);
@@ -191,9 +189,7 @@ int main(int argc, char** argv) {
             dialMessages();refresh(12);if(dialUnread())exit(5);shoot(prefix,"inbox");dialMessages();
             lv_indev_delete(tp);
             dialTasks(TaskList{},true);dialSetState(ST_RUNNING);
-#else
-            swipe(-1,1);shoot(prefix,"tasks");swipe(1,0);
-#endif
+
             swipe(1,2);shoot(prefix,"today");swipe(-1,0);
             for(int state=0;state<5;state++){
                 dialSetState((QState)state);
@@ -212,6 +208,20 @@ int main(int argc, char** argv) {
                 refresh(14);char key[20];snprintf(key,sizeof key,"idle%d",i);shoot(prefix,key);
             }
             standbyHide();
+            themeSetCurrent(3);dialApplyTheme(3);standbySetState(ST_RUNNING);standbyShow();
+            refresh(30);shoot(prefix,"agent_idle");standbyHide();themeSetCurrent(0);dialApplyTheme(0);
+            lv_obj_set_parent(panel.panel,lv_screen_active());
+            panel.show(VoicePanel::Recording,"",trWatch("PWR cancels","按电源键取消"));
+            static int levels[]={0,100,300,3200,4900,2200,120,0,60,200,6600,14000,2300,550,1600,0,0,320,2100,6300,9400,2800,400,0,0,90,1700,4400,9700,1100,900,240,0};
+            for(int frame=0;frame<33;frame++){
+                for(int j=0;j<640;j++)panel.meter.feed((j%2?1:-1)*levels[frame]);
+                panel.update(1000+frame*40,96000+frame*640);
+            }
+            shoot(prefix,"voice");
+            panel.show(VoicePanel::Working,trWatch("Transcribing","正在转写"),"Mac");
+            panel.update(3300,0);shoot(prefix,"transcribe");
+            panel.show(VoicePanel::Success,trWatch("Draft ready","已填入草稿"),trWatch("Review on Mac","在电脑确认"));
+            shoot(prefix,"draft");lv_obj_add_flag(panel.panel,LV_OBJ_FLAG_HIDDEN);
             simNow=1798444800;
             calendarWeather("Demo,20815,0,3,12,2,4,10,61,6,11,3,2,8,0,1,9,71,-3,1,45,0,4");
             swipe(-1,1);swipe(-1,3);

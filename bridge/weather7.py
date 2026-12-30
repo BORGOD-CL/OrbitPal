@@ -1,5 +1,6 @@
 """Open-Meteo daily highs/lows. No network access without a user-configured city."""
 import datetime as dt
+import sys
 import json, re, threading, time, urllib.parse, urllib.request
 from pathlib import Path
 TZ=dt.timezone(dt.timedelta(hours=8))
@@ -27,7 +28,7 @@ DEFAULT_CITY={"city":"Hangzhou","latitude":30.27,"longitude":120.16}
 class Weather:
     def __init__(self):
         self.payload=None
-        path=Path(__file__).with_name("weather.json")
+        path=(Path.home()/"Library/Application Support/OrbitPal/weather.json" if getattr(sys,"frozen",False) else Path(__file__).with_name("weather.json"))
         self.cfg=json.loads(path.read_text()) if path.exists() else DEFAULT_CITY.copy()
         if self.cfg.get("enabled",True):
             threading.Thread(target=self.worker,daemon=True).start()
