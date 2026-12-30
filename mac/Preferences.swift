@@ -133,7 +133,7 @@ struct SettingsPanel:View {
                 }
                 Spacer()
                 note(host.status.title)
-                note("1.1 RC1 · 1103")
+                note("1.1.0 · 1104")
             }.padding(16).frame(width:180).background(.thinMaterial)
             Divider()
             VStack(alignment:.leading,spacing:0){
@@ -206,7 +206,7 @@ struct SettingsPanel:View {
             }
         default:
             Section{
-                LabeledContent("OrbitPal",value:"1.1 RC1")
+                LabeledContent("OrbitPal",value:"1.1.0")
                 LabeledContent(tr("Bridge","桥接"),value:host.status.title)
                 LabeledContent(tr("Device","设备"),value:host.device ?? "—")
                 Link("GitHub · OrbitPal",destination:URL(string:"https://github.com/BORGOD-CL/OrbitPal")!)

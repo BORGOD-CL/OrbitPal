@@ -139,7 +139,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     func menuNeedsUpdate(_ menu:NSMenu){
         prefs.checkPermission()
         menu.removeAllItems()
-        menu.addItem(NSMenuItem(title:"OrbitPal   1.1 RC1 · 1103",action:nil,keyEquivalent:""))
+        menu.addItem(NSMenuItem(title:"OrbitPal   1.1.0 · 1104",action:nil,keyEquivalent:""))
         menu.addItem(status)
         if let device=device {menu.addItem(NSMenuItem(title:device,action:nil,keyEquivalent:""))}
         add(tr("Settings…","设置…"),#selector(preferences))
