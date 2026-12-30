@@ -160,7 +160,11 @@ func expectedDraft(_ original:String, _ selection:CFRange, _ text:String) -> Str
 func deliverDraft(_ text:String) -> String {
     let board=NSPasteboard.general
     guard let version=copyDraft(text,to:board) else{return "empty"}
-    guard let start=target, let item=pasteItem(), let current=editor(), CFEqual(start,current),
+    if clipboardOnly{return "copied"}
+    guard AXIsProcessTrusted() else{return "denied"}
+    guard let start=target else{return "noeditor"}
+    guard let current=editor(), CFEqual(start,current) else{return "moved"}
+    guard let item=pasteItem(),
           attr(current,kAXRoleAttribute) as? String=="AXTextArea",
           let before=attr(current,kAXValueAttribute) as? String,
           let selected=attr(current,kAXSelectedTextRangeAttribute),

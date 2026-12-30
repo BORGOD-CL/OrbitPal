@@ -137,8 +137,9 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
         entry.target=self;entry.state=checked ? .on:.off
     }
     func menuNeedsUpdate(_ menu:NSMenu){
+        prefs.checkPermission()
         menu.removeAllItems()
-        menu.addItem(NSMenuItem(title:"OrbitPal   1.1 RC1",action:nil,keyEquivalent:""))
+        menu.addItem(NSMenuItem(title:"OrbitPal   1.1 RC1 · 1102",action:nil,keyEquivalent:""))
         menu.addItem(status)
         if let device=device {menu.addItem(NSMenuItem(title:device,action:nil,keyEquivalent:""))}
         add(tr("Settings…","设置…"),#selector(preferences))
@@ -165,6 +166,20 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
         partial += String(decoding:data,as:UTF8.self)
         while let i=partial.firstIndex(of:"\n"){
             let line=String(partial[..<i]);partial.removeSubrange(...i)
+            if line.hasPrefix("Voice route ") || line=="Voice status inserted" {prefs.pasteReason=""}
+            if line.hasPrefix("Paste fallback "){
+                switch line {
+                case "Paste fallback denied":
+                    prefs.permission="denied"
+                    prefs.pasteReason=tr("Copied. Allow Accessibility to paste.","已复制。请授权辅助功能以自动填入。")
+                case "Paste fallback noeditor":
+                    prefs.pasteReason=tr("Copied. Click the chat input before recording.","已复制。录音前请先点一下聊天输入框。")
+                case "Paste fallback moved":
+                    prefs.pasteReason=tr("Copied. Focus changed during recording.","已复制。录音期间输入框焦点发生了变化。")
+                default:break
+                }
+                continue
+            }
             if prefs.consume(line){continue}
             if let info=deviceInfo(line){device=info;prefs.objectWillChange.send();continue}
             if let value=event(line), !(value=="busy" && state=="mismatch"){
@@ -297,6 +312,13 @@ if CommandLine.arguments.contains("--self-test"){
         precondition(panel.fittingSize.width==716)
     }
     demo.setState("recording");precondition(!model.ready)
+    demo.read(Data("Paste fallback denied\n".utf8))
+    precondition(model.permission=="denied" && !model.pasteReason.isEmpty)
+    demo.setState("missing");precondition(model.permission=="denied")
+    demo.read(Data("Paste fallback moved\n".utf8))
+    precondition(model.pasteReason==tr("Copied. Focus changed during recording.","已复制。录音期间输入框焦点发生了变化。"))
+    demo.read(Data("Voice status inserted\n".utf8))
+    precondition(model.pasteReason.isEmpty)
     demo.setState("missing");precondition(model.values.isEmpty && !model.ready)
     print("Menu profiles and state transitions OK");exit(0)
 }

@@ -11,13 +11,32 @@ final class PreferencesModel:ObservableObject {
     @Published var forecast=""
     @Published var waiting=false
     @Published var permission="unknown"
+    @Published var pasteReason=""
     @Published var lastSync:Date?
     var checking=Date.distantPast
     var preview=false
     func checkPermission(){
-        guard ready,checking.timeIntervalSinceNow < -5 else{return}
+        guard checking.timeIntervalSinceNow < -5 else{return}
         checking=Date()
-        send("permission")
+        let stamp=checking
+        // Probe the same signed helper used for insertion, even without USB.
+        DispatchQueue.global(qos:.utility).async {
+            let proc=Process(),pipe=Pipe()
+            proc.executableURL=engine.deletingLastPathComponent().appendingPathComponent("VoiceDraft")
+            proc.arguments=["--permission"]
+            proc.standardOutput=pipe
+            proc.standardError=FileHandle.nullDevice
+            var status="unknown"
+            if (try? proc.run()) != nil {
+                proc.waitUntilExit()
+                let raw=String(decoding:pipe.fileHandleForReading.readDataToEndOfFile(),as:UTF8.self).trimmingCharacters(in:.whitespacesAndNewlines)
+                if proc.terminationStatus==0 && ["denied","allowed"].contains(raw){status=raw}
+            }
+            let value=status
+            DispatchQueue.main.async { [weak self] in
+                if self?.checking==stamp {self?.permission=value}
+            }
+        }
     }
     var token="",place=""
     var stamp=Date.distantPast
@@ -25,7 +44,7 @@ final class PreferencesModel:ObservableObject {
     var busy:Bool {["recording","transcribing"].contains(host.state)}
     var ready:Bool {!token.isEmpty && stamp.timeIntervalSinceNow > -8 && !busy && !waiting}
     func reset(){
-        permission="unknown";checking = .distantPast;lastSync=nil;token="";values=[:];waiting=false;notice="";forecast="";place=""
+        lastSync=nil;token="";values=[:];waiting=false;notice="";forecast="";place=""
     }
     func consume(_ line:String)->Bool {
         if line.hasPrefix("Permission "){permission=String(line.dropFirst(11));return true}
@@ -114,7 +133,7 @@ struct SettingsPanel:View {
                 }
                 Spacer()
                 note(host.status.title)
-                note("1.1 RC1")
+                note("1.1 RC1 · 1102")
             }.padding(16).frame(width:180).background(.thinMaterial)
             Divider()
             VStack(alignment:.leading,spacing:0){
@@ -169,6 +188,7 @@ struct SettingsPanel:View {
                 Toggle(tr("Clipboard only","仅复制到剪贴板"),isOn:Binding(get:{host.clipboard},set:{_ in host.copyOnly()})).toggleStyle(.switch)
                 note(tr("Automatic paste keeps a clipboard copy. Messages are never sent automatically.","自动填入时也会保留剪贴板副本，消息需手动发送。"))
                 LabeledContent(tr("Paste helper","辅助功能 · 粘贴助手"),value:model.permission=="allowed" ? tr("Allowed","已授权"):model.permission=="denied" ? tr("Not granted","未授权"):tr("Not checked","待检测"))
+                if !model.pasteReason.isEmpty && !host.clipboard{note(model.pasteReason)}
                 if model.permission != "allowed"{
                     note(tr("If access is unavailable, use the clipboard. After upgrading, remove the old entry and add this copy of OrbitPal.","未授权时可使用剪贴板。升级后若已开启却仍显示未授权，请移除旧条目，再添加当前应用。"))
                     Button(tr("Review permissions…","查看授权步骤…")){host.accessibilityHelp()}
@@ -177,7 +197,7 @@ struct SettingsPanel:View {
                     model.permission="unknown"
                     model.checking = .distantPast
                     model.checkPermission()
-                }.disabled(!model.ready)
+                }
             }
         case 5:
             Section{

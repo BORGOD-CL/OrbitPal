@@ -319,7 +319,11 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                         if text:
                             reply,_=target.communicate(text+'\n',timeout=5)
                             target=None
-                            pending=reply.strip() if reply.strip() in ('inserted','copied') else 'empty'
+                            result=reply.strip()
+                            if result in ('denied','noeditor','moved'):
+                                print('Paste fallback',result,flush=True)
+                                result='copied'
+                            pending=result if result in ('inserted','copied') else 'empty'
                         else:pending=speech.reason
                         del pcm,text
                     except Exception as exc:
