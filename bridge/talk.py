@@ -3,6 +3,7 @@ from draft_text import clean_draft
 import argparse,base64,datetime,json,os,subprocess,sys,time
 from pathlib import Path
 from serial.tools.list_ports import comports
+from serial_push import is_bridge_port
 import serial
 from watch_usb import frame
 from serial_push import encode_usb
@@ -373,7 +374,7 @@ def main():
     speech=Speech();wx=Weather()
     print('Local ASR ready',flush=True)
     while True:
-        devices=[p for p in comports() if p.vid==0x303a and 'ESP32-S3-DevKitC' in (p.description or '') and (not args.serial or p.serial_number==args.serial)]
+        devices=[p for p in comports() if is_bridge_port(p) and (not args.serial or p.serial_number==args.serial)]
         if len(devices)==1:
             try:
                 with serial.Serial(devices[0].device,115200,timeout=.05,write_timeout=1,exclusive=True) as port:

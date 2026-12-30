@@ -1,6 +1,7 @@
 """Opt-in BLE adapter. Keep titles, settings and gift data off the wireless link."""
 import json,os,re,select,subprocess,time
 from serial.tools.list_ports import comports
+from serial_push import is_bridge_port
 
 def compact(data):
     packet=json.loads(data)
@@ -26,7 +27,7 @@ class Radio:
     def usb(self):
         if time.monotonic()>=self.next:
             self.next=time.monotonic()+.8
-            if any(p.vid==0x303a for p in comports()):raise OSError('USB takes priority')
+            if any(is_bridge_port(p) for p in comports()):raise OSError('USB takes priority')
     def read(self,size):
         self.usb()
         if not select.select([self.proc.stdout],[],[],.05)[0]:return b''

@@ -4,6 +4,10 @@ from serial.tools import list_ports
 import json
 import serial
 
+def is_bridge_port(port):
+    """Use the same CDC candidates for USB takeover and bridge discovery."""
+    return port.vid == 0x303A and "ESP32-S3-DevKitC" in (port.description or "")
+
 def encode_usb(frame):
     # Avoid full USB packets on the original TinyUSB build (128 bytes loses frame_id).
     data = json.dumps(frame, ensure_ascii=False, separators=(",", ":")).encode()

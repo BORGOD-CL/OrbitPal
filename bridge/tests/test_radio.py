@@ -49,3 +49,23 @@ def test_ble_receive_splits(samples):
             if pcm is not None:
                 result.append(pcm)
     assert not buf and result == [source]
+
+
+@pytest.mark.parametrize("description,vid,takeover", [
+    ("USB JTAG/serial debug unit", 0x303A, False),
+    (None, 0x303A, False),
+    ("ESP32-S3-DevKitC", 0x1234, False),
+    ("Espressif ESP32-S3-DevKitC-1-N8", 0x303A, True),
+])
+def test_usb_priority(monkeypatch, description, vid, takeover):
+    from types import SimpleNamespace
+    import radio_link
+    ports = [SimpleNamespace(vid=0x303A, description="USB JTAG/serial debug unit"),
+             SimpleNamespace(vid=vid, description=description)]
+    monkeypatch.setattr(radio_link, "comports", lambda: ports)
+    radio = SimpleNamespace(next=0)
+    if takeover:
+        with pytest.raises(OSError, match="USB takes priority"):
+            Radio.usb(radio)
+    else:
+        Radio.usb(radio)
