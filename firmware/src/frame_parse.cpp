@@ -73,6 +73,7 @@ Frame parseFrame(const char* line) {
     const char* fid = keyVal(line, "frame_id");
     if (fid) f.frame_id = (uint32_t)strtoul(fid, nullptr, 10);
     extractStr(line, 0, len, "generated_at", f.generated_at, sizeof(f.generated_at));
+    if(extractStr(line,0,len,"pref",f.pref,sizeof f.pref) && strlen(f.pref)>=sizeof(f.pref)-1)f.pref[0]=0;
     extractStr(line,0,len,"gift",f.gift,sizeof(f.gift));
     extractStr(line,0,len,"wx7",f.wx7,sizeof(f.wx7));
     const char* as = keyVal(line, "active_sessions");

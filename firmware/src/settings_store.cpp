@@ -45,6 +45,7 @@ void settingsLoad() {
 const Settings& settingsGet() { return cur; }
 
 void settingsSet(const Settings& s) {
+    auto previous=cur;
     cur = s;
     if(cur.volume>2)cur.volume=0;
     if(cur.alerts>15)cur.alerts=0;
@@ -56,5 +57,5 @@ void settingsSet(const Settings& s) {
     int n = snprintf(buf, sizeof(buf), "%d,%d,%d,%d,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d",
                      cur.standby_anim, cur.newyear, cur.breath, cur.voice,
                      cur.brightness, cur.standby_wait_s, cur.screen_off_s, cur.chinese,cur.eco,cur.volume,cur.alerts,cur.quietNight,cur.usbAlways,cur.batteryAlways);
-    wr(buf, n);
+    if(wr(buf,n)!=n)cur=previous;
 }

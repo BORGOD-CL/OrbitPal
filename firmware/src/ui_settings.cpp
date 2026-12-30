@@ -36,6 +36,7 @@ static lv_obj_t* waitVal;
 static lv_obj_t* offVal;
 static lv_obj_t* linkVal;
 static lv_obj_t* bridgeVal;
+static lv_obj_t *switchList[6],*lightSlider;
 static lv_obj_t* langVal;
 static lv_obj_t *clockVal,*napVal,*batVal;
 static lv_obj_t* fwVal;
@@ -316,7 +317,7 @@ void settingsInit() {
     lv_obj_add_event_cb(r,[](lv_event_t*){settingsSounds();},LV_EVENT_CLICKED,nullptr);
     for(int i=0;i<2;i++){
         auto line=row(cont,i?"电池常亮 >20%":"USB 常亮",false);
-        auto sw=lv_switch_create(line);
+        auto sw=switchList[4+i]=lv_switch_create(line);
         lv_obj_set_size(sw,60,34);
         lv_obj_set_style_bg_color(sw,lv_color_hex(0x229c84),uint32_t(LV_PART_INDICATOR)|uint32_t(LV_STATE_CHECKED));
         lv_obj_align(sw,LV_ALIGN_RIGHT_MID,0,0);
@@ -334,7 +335,7 @@ void settingsInit() {
     const char* swNames[] = {"待机动画", "新年模式", "状态动画", "电池省电"};
     for (int i = 0; i < 4; i++) {
         r = row(cont, swNames[i], false);
-        lv_obj_t* sw = lv_switch_create(r);
+        lv_obj_t* sw = switchList[i]=lv_switch_create(r);
         lv_obj_set_style_bg_color(sw,lv_color_hex(0x229c84),uint32_t(LV_PART_INDICATOR)|uint32_t(LV_STATE_CHECKED));
         lv_obj_align(sw, LV_ALIGN_RIGHT_MID, 0, 0);
         bool on = i == 0 ? s.standby_anim : i == 1 ? s.newyear : i == 2 ? s.breath : s.eco;
@@ -349,7 +350,7 @@ void settingsInit() {
     lv_obj_set_style_text_color(cityVal,lv_color_hex(0xffd675),0);
     lv_obj_add_event_cb(cityRow,[](lv_event_t*){
         if(lv_tick_get()-showMs<180)return;
-        int next=(calendarCity()+1)%3;
+        int next=(calendarCity()+1)%(calendarPlace()[0]?4:3);
         if(!calendarSelectCity(next))lv_label_set_text(cityVal,trWatch("Retry","请重试"));
         else lv_label_set_text(cityVal,calendarCityLabel());
     },LV_EVENT_CLICKED,nullptr);
@@ -374,7 +375,7 @@ void settingsInit() {
     rowValue(r, "查看");
 
     r = row(cont, "亮度", false);
-    lv_obj_t* sl = lv_slider_create(r);
+    lv_obj_t* sl = lightSlider=lv_slider_create(r);
     lv_obj_set_width(sl, 160);
     lv_slider_set_range(sl, 1, 100);  // AMOLED 夜间下限 1
     lv_slider_set_value(sl, s.brightness, LV_ANIM_OFF);
@@ -420,6 +421,17 @@ void settingsInit() {
     settingsRefreshValues();
 }
 
+void settingsExternal(){
+    auto& s=settingsGet();
+    bool on[]={s.standby_anim,s.newyear,s.breath,s.eco,s.usbAlways,s.batteryAlways};
+    for(int i=0;i<6;i++)lv_obj_set_state(switchList[i],LV_STATE_CHECKED,on[i]);
+    lv_slider_set_value(lightSlider,s.brightness,LV_ANIM_OFF);
+    WatchText::refresh();
+    if(SoundPage::screen)SoundPage::refresh();
+    lv_label_set_text(langVal,trWatch("English","中文"));
+    settingsRefreshValues();
+    dialRefreshState();
+}
 void settingsRefreshValues() {
     const Settings& s = settingsGet();
     char b[16];
@@ -429,7 +441,7 @@ void settingsRefreshValues() {
     lv_label_set_text(offVal,s.standby_anim?b:"--");
     lv_label_set_text(skinVal, themeGet(themeCurrent())->name);
     const Meta& m = metaGet();
-    lv_label_set_text(fwVal, WATCH_NAME " 1.0 RC3");SoundPage::refreshSummary();
+    lv_label_set_text(fwVal, WATCH_NAME " 1.0 RC4");SoundPage::refreshSummary();
 #ifdef ARDUINO
     int pct=powerBattPercent();
     if(pct>=0)lv_label_set_text_fmt(batVal,"%d%%  %dmV",pct,(int)powerBattVoltageMv());

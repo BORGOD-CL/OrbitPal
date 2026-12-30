@@ -24,7 +24,7 @@ A tiny AMOLED desk companion for Codex & Qoder.
 项目基于微雪 **ESP32-S3-Touch-AMOLED-1.75C**。同一套界面生成两款独立固件，分别适配 Codex 和 Qoder。当前主机端以 macOS 为主。下图均来自 LVGL 模拟器，使用示例任务、天气和昵称。
 
 <a id="experience"></a>
-**[第一次使用](docs/FIELD.md) · [1.0 RC3 安装与验收](docs/RC3.md)**　Codex 与 Qoder Desktop 各用一套固件，共用 Mac 菜单栏应用。
+**[第一次使用](docs/FIELD.md) · [1.0 RC4 安装与验收](docs/RC4.md)**　Codex 与 Qoder Desktop 各用一套固件，共用 Mac 菜单栏应用。
 
 | 按住 BOOT · 录音 | 松手 · 本地转写 | 核对草稿 | Qoder Desktop |
 |:---:|:---:|:---:|:---:|
@@ -35,6 +35,8 @@ A tiny AMOLED desk companion for Codex & Qoder.
 | ![校时](docs/zh_cold.png) | ![历史天气](docs/en_cold_cache.png) | ![寄语示意](docs/zh_wish.png) |
 
 [按设备配置寄语和城市](docs/GIFTS.md) · 默认显示会话短标题，共享环境可启用匿名编号。
+
+菜单栏打开 **OrbitPal → 设置…**，调节亮度、声音和角色，搜索城市并同步七日天气。设备端改动也会回传 Mac。
 
 ## 01　四个页面，一次只回答一个问题
 
@@ -75,7 +77,7 @@ A tiny AMOLED desk companion for Codex & Qoder.
 <img src="docs/zh_finished.png" width="31%" alt="主页完成提醒">
 </p>
 
-主页左滑，一屏查看三个会话。轻点任务卡，回到主页就能看到关注的会话和计时。点 More 循环翻页，主页上滑查看最近四条更新。示例图里的短名称来自模拟数据。RC3 开发版默认显示会话标题，支持匿名编号。[标题隐私与任务计时](docs/ENGINEERING.md#tasks)
+主页左滑，一屏查看三个会话。轻点任务卡，回到主页就能看到关注的会话和计时。点 More 循环翻页，主页上滑查看最近四条更新。示例图里的短名称来自模拟数据。RC4 开发版默认显示会话标题，支持匿名编号。[标题隐私与任务计时](docs/ENGINEERING.md#tasks)
 
 ### 桌面模式与声音
 

@@ -13,3 +13,5 @@ void settingsToggleLanguage();
 void settingsEditClock();
 
 void settingsSounds();
+
+void settingsExternal();

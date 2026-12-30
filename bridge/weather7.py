@@ -44,11 +44,20 @@ class Weather:
         if cfg.get("enabled",True):
             threading.Thread(target=self.worker,daemon=True).start()
 
-    def select(self,choice):
+    def refresh(self):
         with self.lock:
-            if choice not in (0,1,2) or choice==self.selection:return False
+            if not self.default.get("enabled",True):return False
+            self.cfg=self.cfg.copy()
+            self.payload=None
+            self.changed.set()
+            return True
+
+    def select(self,choice,custom=None):
+        with self.lock:
+            if choice not in (0,1,2,3) or (choice==3 and not custom):return False
+            if choice==self.selection and (choice!=3 or self.cfg==custom):return False
             self.selection=choice
-            self.cfg=(self.default,DEFAULT_CITY,BEIJING)[choice]
+            self.cfg=(self.default,DEFAULT_CITY,BEIJING,custom)[choice]
             self.payload=None
             self.changed.set()
             return True

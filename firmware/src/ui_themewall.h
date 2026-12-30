@@ -12,3 +12,4 @@ int themeWallCenterIndex();
 void themeWallTap();
 void themeWallScrollAnim(int x);
 bool themeWallScrolling();
+void themeWallRefresh();

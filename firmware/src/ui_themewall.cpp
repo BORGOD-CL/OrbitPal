@@ -193,3 +193,4 @@ void themeWallScrollTo(int i) {
     lv_obj_scroll_to_x(cont, i * 300, LV_ANIM_OFF);
 }
 bool themeWallActive() { return lv_screen_active() == scr; }
+void themeWallRefresh(){refreshSel();}

@@ -99,8 +99,13 @@ static void fwDrawCb(lv_event_t* e) {
 // zero or eight three-byte Han characters. A local override survives updates.
 static char gift[26]{};
 static int cityOverride=-1;
+static char place[34]={},placeName[15]={};
+const char* calendarPlace(){return place;}
+static bool loadPlace(const char* value,bool persist);
+
 int calendarCity(){return cityOverride>=0?cityOverride:gift[0]=='B'?2:gift[0]=='H'?1:0;}
 const char* calendarCityLabel(){
+    if(calendarCity()==3)return placeName;
     return calendarCity()==2?trWatch("Beijing","北京"):calendarCity()==1?trWatch("Hangzhou","杭州"):trWatch("Mac / Auto","跟随电脑");
 }
 static bool saveOption(const char* key,const char* value){
@@ -113,8 +118,23 @@ static bool saveOption(const char* key,const char* value){
     return true;
 #endif
 }
+static bool loadPlace(const char* value,bool persist){
+    char name[15],extra;
+    int lat,lon;
+    if(strlen(value)>=sizeof place || sscanf(value,"%14[A-Za-z0-9-],%4d,%5d%c",name,&lat,&lon,&extra)!=3 ||
+       lat<300||lat>5400||lon<7300||lon>13600)return false;
+    char canonical[34];
+    snprintf(canonical,sizeof canonical,"%s,%d,%d",name,lat,lon);
+    if(strcmp(canonical,value))return false;
+    if(persist && strcmp(place,value) && !saveOption("place",value))return false;
+    strcpy(place,value);strcpy(placeName,name);
+    return true;
+}
+bool calendarSetPlace(const char* value){
+    return loadPlace(value,true)&&calendarSelectCity(3);
+}
 bool calendarSelectCity(int city){
-    if(city<0||city>2)return false;
+    if(city<0||city>(place[0]?3:2))return false;
     const char value[]={char('0'+city),0};
     if(cityOverride!=city&&!saveOption("override",value))return false;
     cityOverride=city;
@@ -139,6 +159,7 @@ bool calendarGift(const char* p){
 }
 static Week week;
 static bool matchesCity(const char* name){
+    if(calendarCity()==3)return !strcmp(name,placeName);
     return !calendarCity() || !strcmp(name,calendarCity()==2?"Beijing":"Hangzhou");
 }
 static char saved[160]{};
@@ -281,7 +302,8 @@ void newyearInit(){
         auto value=prefs.getString("gift","");
         if(validGift(value.c_str()))strcpy(gift,value.c_str());
         auto choice=prefs.getString("override","");
-        cityOverride=choice=="2"?2:choice=="1"?1:choice=="0"?0:-1;
+        bool custom=loadPlace(prefs.getString("place","").c_str(),false);
+        cityOverride=choice=="3"&&custom?3:choice=="2"?2:choice=="1"?1:choice=="0"?0:-1;
         auto packet=prefs.getString("week","");
         if(packet.length()<sizeof(saved)&&week.decode(packet.c_str())){strcpy(saved,packet.c_str());persisted=true;}
         prefs.end();

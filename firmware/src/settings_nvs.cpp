@@ -16,10 +16,10 @@ static int nvsRead(char* buf, int cap) {
 }
 
 static int nvsWrite(const char* buf, int len) {
-    prefs.begin("qwset", false);
-    prefs.putString("cfg", buf);
+    if(!prefs.begin("qwset", false))return 0;
+    bool ok=prefs.putString("cfg", buf)>0 && prefs.getString("cfg","")==buf;
     prefs.end();
-    return len;
+    return ok?len:0;
 }
 
 void settingsNvsInstall() { settingsStoreBackend(nvsRead, nvsWrite); }

@@ -15,6 +15,8 @@ bool calendarCelebrating();
 int calendarSavedDay();
 
 int calendarCity();
+const char* calendarPlace();
+bool calendarSetPlace(const char*);
 const char* calendarCityLabel();
 bool calendarSelectCity(int city);
 bool calendarGift(const char* packet);

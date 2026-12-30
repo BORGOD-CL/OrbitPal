@@ -7,6 +7,7 @@ import serial
 from watch_usb import frame
 from serial_push import encode_usb
 from weather7 import Weather
+from preferences import Controls,location
 BUNDLED=bool(getattr(sys,'frozen',False))
 HERE=Path(sys.executable if BUNDLED else __file__).resolve().parent
 CONFIG=Path.home()/'Library/Application Support/OrbitPal' if BUNDLED else HERE
@@ -143,6 +144,9 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
     capable=False
     in_native=False
     received_status=False
+    controls=Controls()
+    update=None
+    confirmed=None
     acknowledged=time.monotonic()
     seq=0;next_push=0;week=None;target=None;pending='ready';buf=b'';record=None;timeout=0
     def close_target():
@@ -172,6 +176,13 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                 if slots!=seen_slots:
                     seen_slots=slots
                     next_push=0
+            if BUNDLED and not record and pending=='ready' and now-acknowledged<6:
+                update=controls.poll()
+                if update=='sync':
+                    print("Forecast request" if wx.refresh() else "Forecast disabled",flush=True)
+                    update=None
+                    week=None
+                if update:next_push=0
             if now>=next_push:
                 seq+=1
                 stats=read_stats()
@@ -180,7 +191,10 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                     if cue:
                         pending=cue
                 msg=frame(platform,stats,seq);msg['ptt']=pending
-                if wx.payload and week!=wx.payload:wx.attach(msg)
+                if update:
+                    msg['pref']=update
+                    update=None
+                elif wx.payload and week!=wx.payload:wx.attach(msg)
                 b=encode_usb(msg)
                 if port.write(b)!=len(b):raise OSError("short write")
                 next_push=now+3;pending='ready'
@@ -195,11 +209,14 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                         print('Profile mismatch',flush=True)
                         raise OSError('firmware mismatch')
                     acknowledged=time.monotonic()
+                    confirmed=str(seq).encode() if (' id=%d '%seq).encode() in line else None
                     city=line.partition(b' city=')[2].partition(b' ')[0]
                     if city in (b'0',b'1',b'2') and hasattr(wx,'select') and wx.select(int(city)):
                         week=None
                         next_push=0
-                    elif 'wx7' in msg and (' wx='+msg['wx7'].split(',')[1]+' ').encode() in line:week=msg['wx7']
+                    elif 'wx7' in msg and (' wx='+msg['wx7'].split(',')[1]+' ').encode() in line and confirmed:
+                        week=msg['wx7']
+                        if BUNDLED:print('Forecast saved',flush=True)
                     if BUNDLED:
                         parts=dict(part.split(b"=",1) for part in line.split() if b"=" in part)
                         bat=parts.get(b"bat",b"-1")
@@ -214,6 +231,19 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                         print("On reconnect", {k:stats.get(k) for k in ('up','reset','bat','mv','chg','naps','secs','errs','rec','busy','s','page','asleep')},
                               "clock offset seconds",before-stats.get('epoch',before) if before>=1704067200 else 'unknown',flush=True)
                     if seq<=3 or seq%120==0:print("watch connected",platform,"weather saved",bool(week),flush=True)
+                if line.startswith(b'PREFS ') and confirmed:
+                    fields=line.split()
+                    if len(fields)==18 and fields[1]==confirmed and all(x.lstrip(b'-').isdigit() for x in fields[2:-1]):
+                        confirmed=None
+                        if fields[-2]==b'3':
+                            cfg=location(fields[-1].decode('ascii','replace'))
+                            if not cfg:continue
+                            if wx.select(3,cfg):
+                                week=None
+                                next_push=0
+                        elif fields[-1]!=b'-':continue
+                        controls.active=True
+                        if BUNDLED:print('Prefs',controls.session,*line.decode('ascii').split()[2:],flush=True)
                 if line.startswith(b'MIC_TIMING ') and record:
                     print(line[:64].decode('ascii',errors='ignore'),flush=True)
                 if line==b'NATIVE_CAP':

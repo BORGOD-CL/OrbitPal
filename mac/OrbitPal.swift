@@ -1,10 +1,12 @@
 import AppKit
+import SwiftUI
 import ApplicationServices
 import ServiceManagement
 
 let defaults=UserDefaults.standard
 func tr(_ en:String,_ zh:String)->String{
-    Locale.preferredLanguages.first?.hasPrefix("zh")==true ? zh:en
+    let lang=defaults.integer(forKey:"menuLanguage")
+    return (lang==2 || (lang==0 && Locale.preferredLanguages.first?.hasPrefix("zh")==true)) ? zh:en
 }
 let config=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/OrbitPal")
 let engine=Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Engine/Engine")
@@ -85,6 +87,21 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     let item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
     let menu=NSMenu()
     let status=NSMenuItem(title:"",action:nil,keyEquivalent:"")
+    lazy var prefs=PreferencesModel(self)
+    var window:NSWindow?
+    var input:Pipe?
+    @objc func preferences(){
+        if window==nil{
+            let w=NSWindow(contentViewController:NSHostingController(rootView:SettingsPanel(model:prefs)))
+            w.title="OrbitPal"
+            w.styleMask=[.titled,.closable,.miniaturizable]
+            w.isReleasedWhenClosed=false
+            w.center()
+            window=w
+        }
+        NSApp.activate(ignoringOtherApps:true)
+        window?.makeKeyAndOrderFront(nil)
+    }
     var platform=defaults.string(forKey:"profile")=="qoder" ? "qoder":"codex"
     var device:String?
     var job:Process?
@@ -94,6 +111,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     var anonymous=defaults.bool(forKey:"anonymous")
     var clipboard=defaults.bool(forKey:"clipboardOnly")
     func applicationDidFinishLaunching(_ notification:Notification){
+        signal(SIGPIPE,SIG_IGN)
         menu.delegate=self;item.menu=menu
         try? FileManager.default.createDirectory(at:config,withIntermediateDirectories:true)
         start()
@@ -101,9 +119,10 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     func setState(_ value:String){
         generation += 1
         state=value
+        prefs.objectWillChange.send()
         let name=platform=="qoder" ? "Qoder Desktop":"Codex"
         status.title=name+"   ·   "+title(value)
-        if ["missing","multiple","mismatch","busy","stopped","starting","exit"].contains(value){device=nil}
+        if ["missing","multiple","mismatch","busy","stopped","starting","exit"].contains(value){device=nil;prefs.reset()}
         item.button?.image=orbitIcon(value)
         item.button?.toolTip="OrbitPal  ·  "+status.title
     }
@@ -113,9 +132,11 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     func menuNeedsUpdate(_ menu:NSMenu){
         menu.removeAllItems()
-        menu.addItem(NSMenuItem(title:"OrbitPal   1.0 RC3",action:nil,keyEquivalent:""))
+        menu.addItem(NSMenuItem(title:"OrbitPal   1.0 RC4",action:nil,keyEquivalent:""))
         menu.addItem(status)
         if let device=device {menu.addItem(NSMenuItem(title:device,action:nil,keyEquivalent:""))}
+        add(tr("Settings…","设置…"),#selector(preferences))
+        menu.items.last?.keyEquivalent=","
         if !clipboard && !AXIsProcessTrusted(){
             add(tr("Allow automatic paste…","授权自动填入…"),#selector(accessibilityHelp))
         }
@@ -138,7 +159,8 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
         partial += String(decoding:data,as:UTF8.self)
         while let i=partial.firstIndex(of:"\n"){
             let line=String(partial[..<i]);partial.removeSubrange(...i)
-            if let info=deviceInfo(line){device=info;continue}
+            if prefs.consume(line){continue}
+            if let info=deviceInfo(line){device=info;prefs.objectWillChange.send();continue}
             if let value=event(line), !(value=="busy" && state=="mismatch"){
                 if value=="online" && line.hasPrefix("watch connected") &&
                     ["recording","transcribing","draft","copied","failed"].contains(state){continue}
@@ -157,6 +179,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
         guard job==nil else{return}
         setState("starting");partial=""
         let proc=Process(),pipe=Pipe()
+        input=Pipe();proc.standardInput=input
         proc.executableURL=engine
         proc.arguments=arguments(platform,clipboard,anonymous)
         proc.standardOutput=pipe;proc.standardError=FileHandle.nullDevice
@@ -225,7 +248,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     func applicationWillTerminate(_ notification:Notification){stop()}
 }
 if CommandLine.arguments.contains("--self-test"){
-    precondition(deviceInfo("Device info 99 1.0-RC3")=="USB   ·   99%   ·   1.0-RC3")
+    precondition(deviceInfo("Device info 99 1.0-RC4")=="USB   ·   99%   ·   1.0-RC4")
     precondition(deviceInfo("Device info 201 unknown")==nil)
     precondition(arguments("codex",false,true).contains("--anonymous"))
     precondition(arguments("qoder",true,false)==["qoder","--status","--clipboard-only"])
@@ -238,6 +261,20 @@ if CommandLine.arguments.contains("--self-test"){
     precondition(event("watch connected codex weather saved True")=="online")
     precondition(event("Agent state=idle")==nil)
     precondition(FileManager.default.isExecutableFile(atPath:engine.path))
+    _ = NSApplication.shared
+    let demo=MenuController()
+    demo.setState("online")
+    let model=demo.prefs
+    precondition(model.consume("Prefs session 0 0 80 1 0 60 1 300 1 1 2 7 1 0 3 Chengdu,3066,10407"))
+    precondition(model.ready && model.values["bright"]==80 && model.values["city"]==3)
+    for i in 0..<8{
+        let url=Bundle.main.url(forResource:String(i),withExtension:"png",subdirectory:"Avatars")!
+        precondition(NSImage(contentsOf:url) != nil)
+        let panel=NSHostingView(rootView:SettingsPanel(model:model,section:i))
+        precondition(panel.fittingSize.width==716)
+    }
+    demo.setState("recording");precondition(!model.ready)
+    demo.setState("missing");precondition(model.values.isEmpty && !model.ready)
     print("Menu profiles and state transitions OK");exit(0)
 }
 let app=NSApplication.shared
