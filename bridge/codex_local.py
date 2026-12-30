@@ -1,4 +1,5 @@
-"""Read only local turn event headers. Do not forward messages, paths, IDs or names."""
+"""Read event headers and optional compact session titles for local USB display."""
+from task_titles import index_titles
 import hashlib
 import argparse,datetime as dt,json,re,time,os
 from pathlib import Path
@@ -7,10 +8,10 @@ from watch_usb import frame
 from weather7 import Weather,TZ
 HEADER=re.compile(rb'^\{"timestamp":"([^"]+)",[^\n]{0,100}?"type":"event_msg","payload":\{"type":"(task_started|task_complete|turn_aborted|task_failed)"')
 class Counter:
-    def __init__(self,root,aliases=None):
+    def __init__(self,root,anonymous=False):
         self.root=Path(root)
         self.offsets={}
-        self.aliases=aliases or {}
+        self.anonymous=anonymous
         self.latest={}
         self.ids={}
         self.completed={}
@@ -47,10 +48,11 @@ class Counter:
             if kind=='R' and hashlib.sha256(sid.encode()).hexdigest()[:16] in waiting:
                 kind='W'
             seconds=max(0,int(now-at)) if kind in ('R','W') else elapsed
-            rows.append((kind,at,path,seconds,self.aliases.get(sid,'')))
+            rows.append((kind,at,path,seconds,sid))
         rows.sort(key=lambda r:({'W':0,'R':1}.get(r[0],2),-r[1],str(r[2])))
-        stats['tasks']=[(self.ids[path],kind,min(seconds,359999),alias)
-                        for kind,_,path,seconds,alias in rows[:8]]
+        titles={} if self.anonymous else index_titles(self.root.parent/'session_index.jsonl',{r[4] for r in rows[:8]})
+        stats['tasks']=[(self.ids[path],kind,min(seconds,359999),titles.get(sid,''))
+                        for kind,_,path,seconds,sid in rows[:8]]
         return stats
 
     def read(self,path,day):

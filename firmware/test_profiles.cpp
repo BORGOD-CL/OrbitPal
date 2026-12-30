@@ -46,6 +46,11 @@ int main(){
             if(f.valid)assert(f.state==i&&f.frame_id==723&&f.today_done==7&&f.session_count==1);
         }
     }
+    TaskList chinese;
+    assert(parseTasks(R"("1,R,20,声波动画优化")",chinese));
+    assert(!strcmp(chinese.items[0].alias,"声波动画优化"));
+    assert(!parseTasks(R"("1,R,20,声波动画优化中")",chinese));
+    assert(!parseTasks("\"1,R,20,\xe4\x80",chinese));
     TaskList list;
     assert(parseTasks(R"("1,R,50,API;2,W,150,;3,C,359999,Demo_12")",list));
     assert(list.count==3 && list.items[1].seconds==150 && list.index(2)==1);

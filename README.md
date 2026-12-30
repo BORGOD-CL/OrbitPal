@@ -69,7 +69,7 @@ A tiny AMOLED desk companion for Codex & Qoder.
 <img src="docs/zh_finished.png" width="31%" alt="主页完成提醒">
 </p>
 
-主页左滑，一屏查看三个会话。轻点任务卡，回到主页就能看到关注的会话和计时。点 More 循环翻页，主页上滑查看最近四条更新。示例图里的短名称来自模拟数据。默认只显示本机分配的会话编号。[设置本地短名称和理解计时](docs/ENGINEERING.md#tasks)
+主页左滑，一屏查看三个会话。轻点任务卡，回到主页就能看到关注的会话和计时。点 More 循环翻页，主页上滑查看最近四条更新。示例图里的短名称来自模拟数据。RC3 开发版默认显示会话标题，支持匿名编号。[标题隐私与任务计时](docs/ENGINEERING.md#tasks)
 
 ### 桌面模式与声音
 

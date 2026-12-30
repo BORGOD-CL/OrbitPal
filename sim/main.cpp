@@ -178,7 +178,7 @@ int main(int argc, char** argv) {
             dialSetSessions(2,sessions);dialSetDone(7);dialSetState(ST_RUNNING);
             dialBattery(78,true,true);refresh(20);shoot(prefix,"home");dialBattery(12,false,false);refresh(5);shoot(prefix,"low");
             TaskList demo{};
-            if(!parseTasks(R"("3,W,431,API;2,R,125,Desktop;1,D,67,Docs;4,F,51,Build")",demo))exit(2);
+            if(!parseTasks(R"("3,W,431,整理测试报告;2,R,125,Desktop;1,D,67,Docs;4,F,51,Build")",demo))exit(2);
             dialTasks(demo,true);dialSetState(ST_AWAITING);
             swipe(-1,1);shoot(prefix,"tasks");
             auto tp=lv_indev_create();lv_indev_set_type(tp,LV_INDEV_TYPE_POINTER);

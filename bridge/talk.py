@@ -274,7 +274,7 @@ def main():
                     help='Request task cues. On by default for both profiles. Device preferences take precedence.')
     ap.add_argument('--codex-hooks',action='store_true',help='Receive optional local permission events')
     ap.add_argument('--native-dictation',action='store_true',help=argparse.SUPPRESS)
-    ap.add_argument('--aliases',type=Path,help='Local JSON mapping of Codex session IDs to short display labels')
+    ap.add_argument('--anonymous',action='store_true',help='Use session numbers without reading titles')
     args=ap.parse_args()
     if args.chime is None:args.chime=True
     if args.native_dictation:
@@ -284,9 +284,7 @@ def main():
     if not (HERE/'VoiceDraft').is_file():sys.exit('Compile VoiceDraft.swift first')
     if args.platform=='codex':
         from codex_local import Counter
-        aliases=json.loads(args.aliases.read_text()) if args.aliases else {}
-        if not isinstance(aliases,dict):ap.error('Aliases must be an object')
-        counter=Counter(Path.home()/'.codex/sessions',aliases)
+        counter=Counter(Path.home()/'.codex/sessions',anonymous=args.anonymous)
         stats=counter.snapshot
         if args.codex_hooks:
             from frame import HooksState
@@ -298,7 +296,7 @@ def main():
     else:
         from qoder_local import HooksState,start_hooks_server,DesktopTasks
         hooks=HooksState();server=start_hooks_server(hooks)
-        stats=DesktopTasks(hooks).snapshot
+        stats=DesktopTasks(hooks,anonymous=args.anonymous).snapshot
     if args.status:stats=monitor(stats)
     speech=Speech();wx=Weather()
     print('Local ASR ready',flush=True)

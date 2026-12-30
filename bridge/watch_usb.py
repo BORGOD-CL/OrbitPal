@@ -4,6 +4,8 @@ import argparse, datetime, json, sys
 from serial_push import SerialPusher
 from weather7 import Weather
 
+from task_titles import compact
+
 def frame(platform, snapshot, seq):
     if platform not in ("codex","qoder"): raise ValueError("Unknown platform")
     state=snapshot["state"]
@@ -19,8 +21,19 @@ def frame(platform, snapshot, seq):
             if type(number)!=int or not 1<=number<=99999 or type(seconds)!=int or not 0<=seconds<=359999:
                 continue
             if code not in ('R','W','F','C','D'):continue
-            if not isinstance(alias,str) or not re.fullmatch('[A-Za-z0-9 _-]{1,12}',alias):alias=''
+            alias=compact(alias)
             packed.append(f'{number},{code},{seconds},{alias}')
+        labels=[s.rsplit(',',1)[1] for s in packed]
+        used=set()
+        for idx,label in enumerate(labels):
+            if not label:continue
+            candidate=label
+            n=1
+            while candidate in used:
+                n+=1
+                candidate=compact(label,10)+'-'+str(n)
+            used.add(candidate)
+            packed[idx]=packed[idx].rsplit(',',1)[0]+','+candidate
         extra['tasks']=';'.join(packed)
     return dict(schema=1,**extra, frame_id=seq, generated_at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                 cron={"today":{"fail":count("failed",255)}},

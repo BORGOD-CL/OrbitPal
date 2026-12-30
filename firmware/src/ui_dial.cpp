@@ -98,7 +98,7 @@ void drawTasks(){
         lv_obj_set_height(card,solo?182:67);
         lv_obj_align(card,LV_ALIGN_CENTER,0,solo?0:visible==2?int(i)*84-42:int(i)*74-75);
         lv_obj_set_style_text_font(times[i],solo?&lv_font_montserrat_48:&lv_font_montserrat_24,0);
-        lv_obj_set_style_text_font(names[i],solo?&font_cjk_24:&font_cjk_16,0);
+        lv_obj_set_style_text_font(names[i],solo && !r.alias[0]?&font_cjk_24:&font_cjk_16,0);
         lv_obj_align(names[i],solo?LV_ALIGN_CENTER:LV_ALIGN_LEFT_MID,solo?0:18,solo?-55:-12);
         lv_obj_align(tags[i],solo?LV_ALIGN_CENTER:LV_ALIGN_LEFT_MID,solo?0:18,solo?55:12);
         lv_obj_align(times[i],solo?LV_ALIGN_CENTER:LV_ALIGN_RIGHT_MID,solo?0:-16,0);
@@ -204,6 +204,7 @@ void render(){
     if(unread)lv_label_set_text_fmt(badge,"+%u",unread);
     char b[72];
     snprintf(b,sizeof b,"%s  /  %s",WATCH_TITLE,watchStatus(s));put(stateLine,b);
+    lv_obj_set_style_text_font(detail,&font_cjk_16,0);
     if(canUndo)lv_obj_add_flag(detail,LV_OBJ_FLAG_CLICKABLE);
     else lv_obj_remove_flag(detail,LV_OBJ_FLAG_CLICKABLE);
     if(canUndo){
@@ -320,7 +321,7 @@ void dialTasks(const TaskList& list,bool reset,bool completed){
             int old=tasks.index(r.id);
             bool quick=completed && r.code=='D' && (old<0 || (tasks.items[old].code=='D' && tasks.items[old].seconds!=r.seconds));
             if(!quick && ((old<0 && r.code!='R' && r.code!='W') || (old>=0 && tasks.items[old].code==r.code)))continue;
-            char name[28],event[56];taskLabel(r,name,sizeof name);
+            char name[28],event[56];snprintf(name,sizeof name,trWatch("Session %02u","会话 %02u"),r.id);
             snprintf(event,sizeof event,"%s  %s",name,taskName(r.code));
             notice(0,event);
             if(r.code=='D')notifiedDone=true;

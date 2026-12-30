@@ -23,7 +23,13 @@ def test_concurrent_and_waiting(tmp_path):
     b='b'*36
     event(tmp_path,a,'task_started',32)
     event(tmp_path,b,'task_started',10)
-    c=Counter(tmp_path,{a:'App',b:'unsafe;B'})
+    root=tmp_path/'sessions'
+    root.mkdir()
+    for folder in list(tmp_path.glob('20*')):folder.rename(root/folder.name)
+    (tmp_path/'session_index.jsonl').write_text(json.dumps(dict(id=a,thread_name='App'))+'\n')
+    tmp_path=root
+    c=Counter(root)
+    assert all(not row[3] for row in Counter(root,anonymous=True).snapshot()['tasks'])
     rows=c.snapshot()['tasks']
     assert len(rows)==2 and rows[0][2] in (10,11)
     c.waiting=lambda:{hashlib.sha256(a.encode()).hexdigest()[:16]}

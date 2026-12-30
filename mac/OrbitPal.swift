@@ -7,13 +7,14 @@ func tr(_ en:String,_ zh:String)->String{
 }
 let config=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/OrbitPal")
 let engine=Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Engine/Engine")
-func arguments(_ platform:String,_ clipboard:Bool,_ hasAliases:Bool)->[String]{
+func arguments(_ platform:String,_ clipboard:Bool,_ anonymous:Bool)->[String]{
     var args=[platform,"--status"]
     if clipboard {args.append("--clipboard-only")}
     if platform=="codex" {
         args.append("--codex-hooks")
-        if hasAliases {args+=["--aliases",config.appendingPathComponent("task_aliases.json").path]}
+
     }
+    if anonymous {args.append("--anonymous")}
     return args
 }
 func event(_ line:String)->String? {
@@ -59,6 +60,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     var state="starting"
     var generation=0
     var partial=""
+    var anonymous=defaults.bool(forKey:"anonymous")
     var clipboard=defaults.bool(forKey:"clipboardOnly")
     func applicationDidFinishLaunching(_ notification:Notification){
         menu.delegate=self;item.menu=menu
@@ -87,6 +89,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
         menu.addItem(.separator())
         add(job==nil ? tr("Start bridge","启动桥接"):tr("Stop bridge","停止桥接"),#selector(toggle))
         add(tr("Restart bridge","重启桥接"),#selector(restart))
+        add(tr("Anonymous task numbers","匿名任务编号"),#selector(numbers),anonymous)
         add(tr("Clipboard only","仅复制，不自动粘贴"),#selector(copyOnly),clipboard)
         add(tr("Open configuration","打开配置目录"),#selector(openConfig))
         let login=SMAppService.mainApp.status
@@ -117,7 +120,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
         setState("starting");partial=""
         let proc=Process(),pipe=Pipe()
         proc.executableURL=engine
-        proc.arguments=arguments(platform,clipboard,FileManager.default.fileExists(atPath:config.appendingPathComponent("task_aliases.json").path))
+        proc.arguments=arguments(platform,clipboard,anonymous)
         proc.standardOutput=pipe;proc.standardError=FileHandle.nullDevice
         pipe.fileHandleForReading.readabilityHandler={ [weak self,weak proc] h in
             let data=h.availableData
@@ -150,6 +153,10 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     @objc func selectCodex(){select("codex")}
     @objc func selectQoder(){select("qoder")}
+    @objc func numbers(){
+        anonymous.toggle();defaults.set(anonymous,forKey:"anonymous")
+        if job != nil{restart()}
+    }
     @objc func copyOnly(){
         clipboard.toggle();defaults.set(clipboard,forKey:"clipboardOnly")
         if job != nil{restart()}
@@ -167,8 +174,8 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     func applicationWillTerminate(_ notification:Notification){stop()}
 }
 if CommandLine.arguments.contains("--self-test"){
-    precondition(arguments("codex",false,true).contains("--aliases"))
-    precondition(arguments("qoder",true,true)==["qoder","--status","--clipboard-only"])
+    precondition(arguments("codex",false,true).contains("--anonymous"))
+    precondition(arguments("qoder",true,false)==["qoder","--status","--clipboard-only"])
     precondition(event("Voice status inserted")=="draft")
     precondition(event("Voice cancelled")=="online")
     precondition(event("Voice transcribing")=="transcribing")
