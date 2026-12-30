@@ -140,7 +140,7 @@ void voiceHost(const char* action){
     }
     if(!strcmp(action,"manual"))show("Check Codex","Stop dictation on Mac",3500);
     if(!strcmp(action,"inserted"))show(trWatch("Draft ready","已填入草稿"),trWatch("Review on Mac","在电脑确认"),2400,VoicePanel::Success);
-    if(!strcmp(action,"copied"))show(trWatch("Copied","已复制"),trWatch("Paste on Mac","在电脑粘贴"),3000,VoicePanel::Success);
+    if(!strcmp(action,"copied"))show(trWatch("Copied","已复制"),trWatch("Check input on Mac","请检查输入内容"),3000,VoicePanel::Success);
     if(!strcmp(action,"quiet"))show(trWatch("Too quiet","音量太低"),trWatch("Move closer","请靠近麦克风"),3400);
     if(!strcmp(action,"packet"))show(trWatch("USB interrupted","传输中断"),trWatch("Retry via USB","请重试"),3400);
     if(!strcmp(action,"engine"))show(trWatch("ASR error","转写错误"),trWatch("Check Mac","检查电脑"),3400);

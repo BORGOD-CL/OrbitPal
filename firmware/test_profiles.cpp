@@ -7,6 +7,14 @@
 #include "src/voice_guard.h"
 #include "src/voice_meter.h"
 int main(){
+    VoiceMeter smooth;
+    for(int i=0;i<640;i++)smooth.feed(i%2?4000:-4000);
+    assert(smooth.interpolated(32)==0);
+    for(int i=0;i<320;i++)smooth.feed(0);
+    assert(smooth.interpolated(32)>0 && smooth.interpolated(32)<smooth.at(32));
+    auto peak=smooth.at(32);
+    for(int i=0;i<320;i++)smooth.feed(0);
+    assert(smooth.interpolated(32)==peak);
     VoiceMeter m;
     auto window=[&](int base,int amplitude){
         for(int i=0;i<640;i++)m.feed(base+(i%2?amplitude:-amplitude));

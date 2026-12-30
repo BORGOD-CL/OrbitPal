@@ -43,7 +43,7 @@ func title(_ state:String)->String {
     case "transcribing":return tr("Transcribing…","正在转写…")
     case "recording":return tr("Voice input","语音输入中")
     case "draft":return tr("Draft ready","已填入草稿")
-    case "copied":return tr("Copied · paste on Mac","已复制，请在 Mac 粘贴")
+    case "copied":return tr("Copied · check input first","已复制，请核对输入框")
     case "failed":return tr("Check speech input","请检查语音输入")
     case "stopped":return tr("Bridge stopped","桥接已停止")
     case "exit":return tr("Check bridge or settings","请检查桥接进程或配置")

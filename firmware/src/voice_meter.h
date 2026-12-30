@@ -12,6 +12,12 @@ struct VoiceMeter {
     int64_t squares=0;
     float envelope=0;
     bool ready=false;
+    uint8_t outgoing=0;
+    // Interpolate one window behind capture, using sample time to avoid drift.
+    unsigned interpolated(unsigned i) const {
+        unsigned from=i?at(i-1):outgoing;
+        return (from*(640-n)+at(i)*n+320)/640;
+    }
     void feed(int16_t x){
         sum+=x;squares+=int32_t(x)*int32_t(x);
         if(x>=32100 || x<=-32100)++clips;
@@ -23,6 +29,7 @@ struct VoiceMeter {
         if(level<0)level=0;
         if(level>98)level=98;
         envelope+=(level-envelope)*(level>envelope?.82f:.35f);
+        outgoing=history[next];
         history[next]=clips>=4?100:uint8_t(envelope+0.5f);
         next=(next+1)%bars;ready=true;
         n=clips=0;sum=0;squares=0;
