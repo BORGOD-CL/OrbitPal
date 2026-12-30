@@ -58,7 +58,7 @@ func title(_ state:String)->String {
 }
 func supportsPreview(_ device:String?)->Bool {
     guard let version=device?.split(separator:" ").last else{return false}
-    return version=="1.1-RC1" || version=="1.0.0" || version=="1.0-RC5" || version=="1.0-RC5.1"
+    return version=="1.1.0" || version=="1.1-RC1" || version=="1.0.0" || version=="1.0-RC5" || version=="1.0-RC5.1"
 }
 func deviceInfo(_ line:String)->String? {
     let fields=line.split(separator:" ")
@@ -275,6 +275,7 @@ if CommandLine.arguments.count==3 && CommandLine.arguments[1]=="--radio"{
 }
 if CommandLine.arguments.contains("--self-test"){
     precondition(deviceInfo("Device info 99 1.0.0")=="USB   ·   99%   ·   1.0.0")
+    precondition(supportsPreview(deviceInfo("Device info 99 1.1.0")))
     precondition(supportsPreview(deviceInfo("Device info 99 1.1-RC1")))
     precondition(supportsPreview(deviceInfo("Device info 99 1.0.0")))
     precondition(supportsPreview(deviceInfo("Device info 99 1.0-RC5.1")))
