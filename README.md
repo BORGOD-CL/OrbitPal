@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/orbitpal-cover.png" width="100%" alt="OrbitPal · 抬眼看进度，按住说一句。Codex、Qoder Desktop 与板载录音的圆屏模拟画面">
+<img src="docs/orbitpal-cover.png" width="100%" alt="OrbitPal · 抬眼看进度，按住说一句。Qoder Desktop 中文主屏、Codex 英文小屏与板载录音声波">
 
 **[下载 v1.0.0](https://github.com/BORGOD-CL/OrbitPal/releases/tag/v1.0.0)　·　[安装与回退](docs/INSTALL.md)　·　[交互指南](docs/FIELD.md)　·　[设计与架构](#design)　·　[运行模拟器](#start)**
 
