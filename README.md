@@ -1,30 +1,37 @@
 <div align="center">
 
-# OrbitPal
+<img src="docs/orbitpal-cover.png" width="100%" alt="OrbitPal · 抬眼看进度，按住说一句。Codex、Qoder Desktop 与板载录音的圆屏模拟画面">
 
-**抬眼看进度，按住说一句。**
-
-A tiny AMOLED desk companion for Codex & Qoder.
+**[下载 v1.0.0](https://github.com/BORGOD-CL/OrbitPal/releases/tag/v1.0.0)　·　[安装与回退](docs/INSTALL.md)　·　[交互指南](docs/FIELD.md)　·　[设计与架构](#design)　·　[运行模拟器](#start)**
 
 [![Tests](https://github.com/BORGOD-CL/OrbitPal/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/BORGOD-CL/OrbitPal/actions/workflows/test.yml)
 ![Hardware](https://img.shields.io/badge/ESP32--S3-466%C3%97466-72dfc0?style=flat-square)
 ![UI](https://img.shields.io/badge/LVGL-9.2.2-67b7ff?style=flat-square)
 ![Status](https://img.shields.io/badge/access-public_reference-ffce55?style=flat-square)
 
-<img src="docs/en_idle3.png" width="24%" alt="Q 达鸭待机">
-<img src="docs/home.png" width="34%" alt="Codex 运行中">
-<img src="docs/qoder.png" width="24%" alt="Qoder 中文主页">
-
-[界面与交互](#experience)　·　[设计与架构](#design)　·　[无板运行](#start)　·　[硬件手册](docs/BOARD.md)　·　[使用说明](RIGHTS.md)
-
 </div>
 
-写代码时，你可能只想知道 Agent 还在跑吗，今天完成了多少任务，现在能不能离开电脑。OrbitPal 把这些信息放到一块 **1.75 英寸圆屏**上。手边有话要补充时，按住 BOOT 就能用板载麦克风输入。
+**OrbitPal 把 Agent 的工作状态带到屏幕外。** 写代码时，瞥一眼外圈就知道任务还在跑。左滑查看并行会话，点一下就能盯住最关心的那一个。想补充需求？按住 BOOT 说话，松开后在 Mac 上核对文字，最后由你发送。
 
-项目基于微雪 **ESP32-S3-Touch-AMOLED-1.75C**。同一套界面生成两款独立固件，分别适配 Codex 和 Qoder。当前主机端以 macOS 为主。下图均来自 LVGL 模拟器，使用示例任务、天气和昵称。
+*An AMOLED desk companion for Codex and Qoder Desktop. Glance at progress, pin a session, or hold to dictate.*
+
+### 从这里开始
+
+| 你手上的设备 | 第一步 |
+| --- | --- |
+| 已预装 OrbitPal | [下载 Mac 应用](https://github.com/BORGOD-CL/OrbitPal/releases/download/v1.0.0/OrbitPal-Mac-1.0.0.zip) · Apple Silicon / macOS 26 · USB 连接 |
+| 已有匹配分区和主题，想切换平台 | 选择 [Codex](https://github.com/BORGOD-CL/OrbitPal/releases/download/v1.0.0/OrbitPal-Codex-1.0.0.zip) 或 [Qoder Desktop](https://github.com/BORGOD-CL/OrbitPal/releases/download/v1.0.0/OrbitPal-Qoder-Desktop-1.0.0.zip) 应用分区升级包，按[安装手册](docs/INSTALL.md)操作 |
+| 新买的微雪 ESP32-S3-Touch-AMOLED-1.75C | 先读[硬件与分区说明](docs/BOARD.md)，升级包不能直接初始化空白板 |
+| 还没有开发板 | [在电脑上运行 LVGL 模拟器](#start)，查看两套固件的中英文界面 |
+
+> [!IMPORTANT]
+> Mac 应用采用临时签名，未经公证。升级后可能需要重新授权辅助功能。Codex 的交互选项可能仍显示 Running，权限审批提醒需另配 Hook，请以电脑端为准。详见[版本说明](docs/RELEASE.md)。
 
 <a id="experience"></a>
-**[版本说明](docs/RELEASE.md) · [第一次使用](docs/FIELD.md) · [v1.0.0 安装与回退](docs/INSTALL.md)**　Codex 与 Qoder Desktop 各用一套固件，共用 Mac 菜单栏应用。
+
+## 按住说话，松手核对
+
+下图和封面均取自 LVGL 模拟器，使用示例任务、天气与昵称。录音通过 USB 传到 Mac 本地转写。自动填入不可用时，可从剪贴板粘贴。
 
 | 按住 BOOT · 录音 | 松手 · 本地转写 | 核对草稿 | Qoder Desktop |
 |:---:|:---:|:---:|:---:|
@@ -79,7 +86,7 @@ v1.0 默认关闭蓝牙广播。使用 USB 连接，蓝牙适配计划放在 v1.
 <img src="docs/zh_finished.png" width="31%" alt="主页完成提醒">
 </p>
 
-主页左滑，一屏查看三个会话。轻点任务卡，回到主页就能看到关注的会话和计时。点 More 循环翻页，主页上滑查看最近四条更新。示例图里的短名称来自模拟数据。v1.0.0默认显示会话标题，支持匿名编号。[标题隐私与任务计时](docs/ENGINEERING.md#tasks)
+主页左滑，一屏查看三个会话。轻点任务卡，回到主页就能看到关注的会话和计时。点 More 循环翻页，主页上滑查看最近四条更新。示例图里的短名称来自模拟数据。v1.0.0 默认显示会话标题，支持匿名编号。[标题隐私与任务计时](docs/ENGINEERING.md#tasks)
 
 ### 桌面模式与声音
 
@@ -151,7 +158,13 @@ bash bridge/start-mac.sh codex --codex-hooks
 
 [Qoder 事件合并、今日统计与语音仅复制模式](docs/ENGINEERING.md#qoder-多会话与语音输入)
 
-## 05　开发者地图
+## 05　下一站 · v1.1
+
+- **交互提醒**　区分 Codex 等待选择、等待权限和继续执行。
+- **Mac 安装体验**　计划引入 Developer ID 签名与公证，改善升级后授权体验。
+- **无线连接**　评估蓝牙传输与功耗。v1.0.0 使用 USB，默认关闭蓝牙广播。
+
+## 06　开发者地图
 
 - **想换板**　先看[引脚和分区](docs/BOARD.md)。1.75C 与非 C 版的时钟配置需要分别核对。
 - **想接入其他 Agent**　从[主机数据帧](bridge/watch_usb.py)和[设备解析器](firmware/src/frame_parse.cpp)开始。先用匿名测试夹具验证多会话，再接真实事件。
