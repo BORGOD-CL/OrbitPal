@@ -67,6 +67,13 @@ final class PreferencesModel:ObservableObject {
     }
 }
 
+// Clip the full bitmap before adding the selection ring and badge.
+func avatarPortrait(_ image:NSImage)->some View {
+    Image(nsImage:image).resizable().scaledToFit()
+        .frame(width:80,height:80).padding(5)
+        .background(Color.black).clipShape(Circle())
+}
+
 struct SettingsPanel:View {
     @ObservedObject var model:PreferencesModel
     @State private var tab:Int
@@ -232,7 +239,7 @@ struct SettingsPanel:View {
                         Button{model.send("theme=\(i)")}label:{
                             VStack{
                                 if let url=Bundle.main.url(forResource:String(i),withExtension:"png",subdirectory:"Avatars"),let img=NSImage(contentsOf:url){
-                                    Image(nsImage:img).resizable().frame(width:80,height:80).padding(5).background(Color.black,in:Circle())
+                                    avatarPortrait(img)
                                         .overlay(Circle().stroke(value("theme")==i ? Color.accentColor:Color.clear,lineWidth:3))
                                         .overlay(alignment:.bottomTrailing){if value("theme")==i{Image(systemName:"checkmark.circle.fill").foregroundStyle(.white,Color.accentColor).font(.title3)}}
                                 }
