@@ -1,5 +1,11 @@
 # 版本记录
 
+## 1.0.0
+
+- 固化 Codex、Qoder Desktop 两套 USB 固件和共用 Mac 应用，统一版本显示。
+- Qoder 交互提问等待状态、空输入框再次听写与角色头像裁切修正。
+- 保留 RC5 系列试听兼容性。[交付说明](docs/RELEASE.md) · [安装与回退](docs/INSTALL.md)
+
 ## 1.0 RC5.1
 
 - 默认关闭 BLE 启动与唤醒广播。Qoder Desktop 通过 QueryEnd 区分完成、中断与错误。增加本地事件安装及撤销脚本。

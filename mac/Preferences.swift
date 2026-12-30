@@ -114,7 +114,7 @@ struct SettingsPanel:View {
                 }
                 Spacer()
                 note(host.status.title)
-                note("1.0 RC5.1")
+                note("1.0.0")
             }.padding(16).frame(width:180).background(.thinMaterial)
             Divider()
             VStack(alignment:.leading,spacing:0){
@@ -126,7 +126,7 @@ struct SettingsPanel:View {
                 Form{
                     if [0,4,5,7].contains(tab){local.disabled(model.busy || model.waiting)}
                     if [0,1,2,3,6].contains(tab){
-                        if model.values.isEmpty {Section{note(tr("Connect an OrbitPal RC5 with matching firmware.","请连接与所选平台匹配的 RC5 设备。"))}}
+                        if model.values.isEmpty {Section{note(tr("Connect an OrbitPal with matching firmware.","请连接与所选平台匹配的设备。"))}}
                         else {device.disabled(!model.ready)}
                     }
                 }.formStyle(.grouped)
@@ -177,7 +177,7 @@ struct SettingsPanel:View {
             }
         default:
             Section{
-                LabeledContent("OrbitPal",value:"1.0 RC5.1")
+                LabeledContent("OrbitPal",value:"1.0.0")
                 LabeledContent(tr("Bridge","桥接"),value:host.status.title)
                 LabeledContent(tr("Device","设备"),value:host.device ?? "—")
                 Link("GitHub · OrbitPal",destination:URL(string:"https://github.com/BORGOD-CL/OrbitPal")!)
@@ -225,11 +225,11 @@ struct SettingsPanel:View {
                         Spacer()
                         Button{model.send("preview=\(i)")}label:{
                             Label(tr("Preview","试听"),systemImage:"play.fill")
-                        }.buttonStyle(.bordered).disabled(value("volume")==0 || host.device?.contains("RC5") != true)
+                        }.buttonStyle(.bordered).disabled(value("volume")==0 || !supportsPreview(host.device))
                         toggle(["done","review","fail","release"][i],text,i).labelsHidden()
                     }
                 }
-                note(tr("Plays on the awake RC5 device, even during quiet hours. Mute disables preview.","试听从亮屏的 RC5 设备播放，不受夜间时段限制。静音时无法试听。"))
+                note(tr("Plays on the awake device, even during quiet hours. Mute disables preview.","试听从亮屏的设备播放，不受夜间时段限制。静音时无法试听。"))
             }
         case 3:weather
         default:

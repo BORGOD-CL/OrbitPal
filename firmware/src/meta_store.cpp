@@ -2,7 +2,7 @@
 #include <cstring>
 
 // 团队花名缺省回退（项目 2026-12-28 提供，按加入序）；桥接 meta.team 带名单时优先
-static Meta cur = {"BSI", "BSI-2027-000", "0.6.0", false, 10,
+static Meta cur = {"BSI", "BSI-2027-000", "1.0.0", false, 10,
                    {"Demo00", "Demo01", "Demo02", "Demo03", "Demo04",
                     "Demo05", "Demo06", "Demo07", "Demo08", "Demo09"}};
 
