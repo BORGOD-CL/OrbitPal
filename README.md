@@ -27,7 +27,7 @@
 > [!IMPORTANT]
 > **v1.1.0 Mac 应用要求 Apple Silicon 和 macOS 26.0 起。** macOS 14.0 的兼容测试尚未通过。遇到 USB / Offline 反复切换或 Check bridge or settings，请看[系统要求与连接排查](docs/INSTALL.md#mac-compat)。
 >
-> Mac 应用采用临时签名，未经公证。升级后可能需要重新授权辅助功能。Codex 的交互选项可能仍显示 Running，权限审批提醒需另配 Hook，请以电脑端为准。详见[版本说明](docs/RELEASE.md)。
+> Mac 应用采用临时签名，未经公证。升级后可能需要重新授权辅助功能。Codex 的交互选项与权限审批属于不同事件，权限审批提醒需另配 Hook，请以电脑端为准。详见[版本说明](docs/RELEASE.md)。
 
 <a id="experience"></a>
 
@@ -187,6 +187,10 @@ bash bridge/start-mac.sh codex --codex-hooks
 配对后，接线优先使用 USB，拔线自动尝试恢复蓝牙。设备上的语音经 Mac 本地转写，发送前由你确认。当前 Mac 构建使用临时签名，尚未公证。
 
 ## 06　开发者地图
+
+**[阶段复盘](docs/RETROSPECTIVE.md)　·　[开发计划与验收清单](TODO.md)**
+
+当前稳定版为 v1.1.0。下一轮优先验证 Mac 桥接启动、USB 与蓝牙切换、旧系统语音输入。
 
 - **想换板**　先看[引脚和分区](docs/BOARD.md)。1.75C 与非 C 版的时钟配置需要分别核对。
 - **想接入其他 Agent**　从[主机数据帧](bridge/watch_usb.py)和[设备解析器](firmware/src/frame_parse.cpp)开始。先用匿名测试夹具验证多会话，再接真实事件。
