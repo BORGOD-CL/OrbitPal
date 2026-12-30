@@ -1,4 +1,4 @@
-"""Open-Meteo daily highs/lows. No network access without a user-configured city."""
+"""Open-Meteo daily highs/lows. Hangzhou by default, or use a board override."""
 import datetime as dt
 import sys
 import json, re, threading, time, urllib.parse, urllib.request
@@ -25,22 +25,52 @@ def fetch(cfg):
 
 DEFAULT_CITY={"city":"Hangzhou","latitude":30.27,"longitude":120.16}
 
+BEIJING={"city":"Beijing","latitude":39.90,"longitude":116.41}
+
 class Weather:
     def __init__(self):
         self.payload=None
         path=(Path.home()/"Library/Application Support/OrbitPal/weather.json" if getattr(sys,"frozen",False) else Path(__file__).with_name("weather.json"))
-        self.cfg=json.loads(path.read_text()) if path.exists() else DEFAULT_CITY.copy()
-        if self.cfg.get("enabled",True):
+        try:
+            cfg=json.loads(path.read_text()) if path.exists() else DEFAULT_CITY.copy()
+            if not isinstance(cfg,dict):raise ValueError
+        except (OSError,ValueError):
+            print("Invalid weather configuration; weather disabled",flush=True)
+            cfg={"enabled":False}
+        self.default=self.cfg=cfg
+        self.selection=0
+        self.changed=threading.Event()
+        self.lock=threading.Lock()
+        if cfg.get("enabled",True):
             threading.Thread(target=self.worker,daemon=True).start()
+
+    def select(self,choice):
+        with self.lock:
+            if choice not in (0,1,2) or choice==self.selection:return False
+            self.selection=choice
+            self.cfg=(self.default,DEFAULT_CITY,BEIJING)[choice]
+            self.payload=None
+            self.changed.set()
+            return True
+
     def worker(self):
         while True:
+            with self.lock:
+                self.changed.clear()
+                cfg=self.cfg
             try:
-                self.payload=fetch(self.cfg)
+                packet=fetch(cfg)
+                with self.lock:
+                    if self.cfg is not cfg:continue
+                    self.payload=packet
                 now=dt.datetime.now(TZ)
                 midnight=dt.datetime.combine(now.date()+dt.timedelta(days=1),dt.time(),TZ)
-                time.sleep(min(21600,(midnight-now).total_seconds()+5))
+                delay=min(21600,(midnight-now).total_seconds()+5)
             except Exception as e:
-                print("Weather unavailable:",type(e).__name__)
-                time.sleep(600)
+                print("Weather unavailable:",type(e).__name__,flush=True)
+                delay=600
+            self.changed.wait(delay)
+
     def attach(self,frame):
-        if self.payload: frame['wx7']=self.payload
+        payload=self.payload
+        if payload:frame['wx7']=payload

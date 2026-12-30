@@ -254,11 +254,17 @@ int main(int argc, char** argv) {
                 char name[32];snprintf(name,sizeof name,"cn%d",day);shoot(prefix,name);
             }
             simNow=1798444800;newyearTick();refresh(6);
+            if(calendarGift("B12345678")||calendarGift("X"))exit(16);
+            if(!calendarGift("B春风得意万事如意"))exit(17);
+            if(!lang && (calendarCity()!=2 || calendarSavedDay()!=0))exit(18);
+            if(!calendarSelectCity(1)||calendarCity()!=1)exit(19);
+            if(!calendarSelectCity(0)||calendarCity()!=0)exit(20);
             calendarTap(170);refresh(9);calendarTap(170);
             if(!calendarCelebrating())exit(3);
-            for(int i=0;i<80;i++){
+            for(int i=0;i<122;i++){
                 refresh(6);char key[24];snprintf(key,sizeof key,"party%d",i);
-                if(!lang)shoot(prefix,key);
+                if(i==14)shoot(prefix,"wish");
+                if(!lang && i>=32 && i<112){snprintf(key,sizeof key,"party%d",i-32);shoot(prefix,key);}
             }
             refresh(40);if(calendarCelebrating())exit(4);
             swipe(-1,2);swipe(-1,0);

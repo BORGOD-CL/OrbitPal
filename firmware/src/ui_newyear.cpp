@@ -23,7 +23,7 @@ static lv_obj_t* dialScr;
 static lv_obj_t* dLabel;
 static lv_obj_t* cdLabel;
 static lv_obj_t* fwObj;
-static lv_obj_t* credits;
+static lv_obj_t *credits,*wish;
 
 static bool celebrating=false;
 static uint32_t tickCount = 0;
@@ -95,10 +95,55 @@ static void fwDrawCb(lv_event_t* e) {
 #ifdef ARDUINO
 #include <Preferences.h>
 #endif
+// One local gift per board. First byte chooses a default city, followed by
+// zero or eight three-byte Han characters. A local override survives updates.
+static char gift[26]{};
+static int cityOverride=-1;
+int calendarCity(){return cityOverride>=0?cityOverride:gift[0]=='B'?2:gift[0]=='H'?1:0;}
+const char* calendarCityLabel(){
+    return calendarCity()==2?trWatch("Beijing","北京"):calendarCity()==1?trWatch("Hangzhou","杭州"):trWatch("Mac / Auto","跟随电脑");
+}
+static bool saveOption(const char* key,const char* value){
+#ifdef ARDUINO
+    Preferences prefs;
+    if(!prefs.begin("watchwx",false))return false;
+    bool ok=prefs.putString(key,value)>0 && prefs.getString(key,"")==value;
+    prefs.end();return ok;
+#else
+    return true;
+#endif
+}
+bool calendarSelectCity(int city){
+    if(city<0||city>2)return false;
+    const char value[]={char('0'+city),0};
+    if(cityOverride!=city&&!saveOption("override",value))return false;
+    cityOverride=city;
+    return true;
+}
+static bool validGift(const char* p){
+    if(!p || (*p!='B'&&*p!='H'))return false;
+    if(!p[1])return true;
+    if(strlen(p)!=25)return false;
+    for(int i=1;i<25;i+=3){
+        const auto* b=(const unsigned char*)p+i;
+        if((b[0]&240)!=224||(b[1]&192)!=128||(b[2]&192)!=128)return false;
+        unsigned cp=((b[0]&15)<<12)|((b[1]&63)<<6)|(b[2]&63);
+        if(cp<0x4e00||cp>0x9fa5)return false;
+    }
+    return true;
+}
+bool calendarGift(const char* p){
+    if(!validGift(p))return false;
+    if(strcmp(p,gift)&&!saveOption("gift",p))return false;
+    strcpy(gift,p);return true;
+}
 static Week week;
+static bool matchesCity(const char* name){
+    return !calendarCity() || !strcmp(name,calendarCity()==2?"Beijing":"Hangzhou");
+}
 static char saved[160]{};
 static bool persisted=false;
-int calendarSavedDay(){return persisted?week.first:0;}
+int calendarSavedDay(){return persisted&&matchesCity(week.city)?week.first:0;}
 static int offset=0, dayIndex=-1;
 static lv_obj_t *normal,*head,*hint,*weather,*rangeLab,*stamp,*band,*brand,*edge;
 static bool pending=false, moved=false;
@@ -108,7 +153,7 @@ void calendarWeather(const char* packet){
     if(!packet||!*packet||strlen(packet)>=sizeof(saved))return;
     if(!strcmp(packet,saved)&&persisted)return;
     Week tmp;
-    if(!tmp.decode(packet)||tmp.first<week.first)return;
+    if(!tmp.decode(packet)||!matchesCity(tmp.city)||tmp.first<week.first)return;
     if(tmp.first!=week.first || strcmp(tmp.city,week.city))offset=0;
     week=tmp;strcpy(saved,packet);
 #ifdef ARDUINO
@@ -130,6 +175,7 @@ static void visible(lv_obj_t* o,bool on){
 static void setParty(bool on){
     celebrating=on;pending=false;
     visible(normal,!on);visible(fwObj,on);visible(band,on);visible(brand,on);
+    visible(wish,false);
     if(!on)lv_anim_delete(credits,nullptr);
 }
 bool calendarCelebrating(){return celebrating;}
@@ -148,6 +194,12 @@ static void startCrossing(){
     lv_anim_set_var(&a,credits);lv_anim_set_exec_cb(&a,roll);
     lv_anim_set_values(&a,234,-lv_obj_get_height(credits)-6);
     lv_anim_set_duration(&a,3600+430*m.team_count);
+    if(gift[1]){
+        char lines[26];snprintf(lines,sizeof lines,"%.12s\n%.12s",gift+1,gift+13);
+        lv_label_set_text(wish,lines);visible(wish,true);
+        lv_anim_set_delay(&a,3000);
+        lv_anim_set_start_cb(&a,[](lv_anim_t*){visible(wish,false);});
+    }
     lv_anim_set_completed_cb(&a,[](lv_anim_t*){celebrating=false;visible(normal,true);visible(fwObj,false);visible(band,false);visible(brand,false);});
     lv_anim_start(&a);
 }
@@ -200,6 +252,12 @@ void newyearInit(){
     credits=lv_label_create(band);lv_obj_set_width(credits,260);
     lv_obj_set_style_text_font(credits,&font_cjk_24,0);lv_obj_set_style_text_line_space(credits,12,0);
     lv_obj_set_style_text_color(credits,lv_color_hex(0xfff3dc),0);lv_obj_set_style_text_align(credits,LV_TEXT_ALIGN_CENTER,0);
+    wish=textAt(band,&font_cjk_16,0,0xffebbf);
+    lv_obj_set_style_text_letter_space(wish,4,0);
+    lv_obj_set_style_text_line_space(wish,10,0);
+    lv_obj_set_style_transform_scale(wish,512,0);
+    lv_obj_set_style_transform_pivot_x(wish,LV_PCT(50),0);
+    lv_obj_set_style_transform_pivot_y(wish,LV_PCT(50),0);
     brand=textAt(scr,&lv_font_montserrat_24,-144,0xffd174);lv_label_set_text(brand,"BSI   /   2027");
     setParty(false);
     lv_obj_add_event_cb(scr,[](lv_event_t*){moved=false;},LV_EVENT_PRESSED,nullptr);
@@ -216,6 +274,10 @@ void newyearInit(){
 #ifdef ARDUINO
     Preferences prefs;
     if(prefs.begin("watchwx",true)){
+        auto value=prefs.getString("gift","");
+        if(validGift(value.c_str()))strcpy(gift,value.c_str());
+        auto choice=prefs.getString("override","");
+        cityOverride=choice=="2"?2:choice=="1"?1:choice=="0"?0:-1;
         auto packet=prefs.getString("week","");
         if(packet.length()<sizeof(saved)&&week.decode(packet.c_str())){strcpy(saved,packet.c_str());persisted=true;}
         prefs.end();
@@ -291,6 +353,12 @@ void newyearTick(){
         strftime(buf,sizeof buf,trWatch("Saved %m/%d  %H:%M","上次记录 %m/%d  %H:%M"),&old);
         lv_label_set_text(head,buf);
     }
+    if(!matchesCity(week.city)){
+        dayIndex=-1;offset=0;
+        lv_label_set_text(weather,calendarCityLabel());
+        lv_label_set_text(rangeLab,trWatch("Awaiting forecast","等待天气更新"));
+        lv_label_set_text(stamp,trWatch("Sync with Mac","连接电脑同步"));return;
+    }
     int idx=known?week.index(now):-1;
     if(idx!=dayIndex){offset=0;dayIndex=idx;}
     if(idx<0){
@@ -300,7 +368,8 @@ void newyearTick(){
     }
     int j=idx+offset;
     auto d=week.days[j];time_t date=(time_t)(week.first+j)*86400;struct tm dt;localtime_r(&date,&dt);
-    snprintf(buf,sizeof buf,"%s   %02d/%02d",week.city,dt.tm_mon+1,dt.tm_mday);lv_label_set_text(weather,buf);
+    const char* city=!strcmp(week.city,"Beijing")?trWatch("Beijing","北京"):!strcmp(week.city,"Hangzhou")?trWatch("Hangzhou","杭州"):week.city;
+    snprintf(buf,sizeof buf,"%s   %02d/%02d",city,dt.tm_mon+1,dt.tm_mday);lv_label_set_text(weather,buf);
     snprintf(buf,sizeof buf,"%s    %d ~ %d °C",sky(d.code),d.lo,d.hi);lv_label_set_text(rangeLab,buf);
     snprintf(buf,sizeof buf,trWatch("Saved   %d / %d    >","已缓存   %d / %d    >"),offset+1,7-idx);lv_label_set_text(stamp,buf);
 }

@@ -13,3 +13,8 @@ void calendarWeather(const char*);
 void calendarTap(int y);
 bool calendarCelebrating();
 int calendarSavedDay();
+
+int calendarCity();
+const char* calendarCityLabel();
+bool calendarSelectCity(int city);
+bool calendarGift(const char* packet);

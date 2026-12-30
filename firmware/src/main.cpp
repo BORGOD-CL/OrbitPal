@@ -200,6 +200,7 @@ void loop() {
         everFrame = true;
         const time_t priorClock=time(nullptr);
         if (f.generated_at[0]) syncTime(f.generated_at);
+        if(got==LINK_USB && f.gift[0])Serial.printf("GIFT ok=%d\n",calendarGift(f.gift));
         if(f.wx7[0])calendarWeather(f.wx7);
         if(got==LINK_USB && f.voice[0] && (!sleeping || !strcmp(f.voice,"ready")))voiceHost(f.voice);
         if(!voiceBusy() && got==LINK_USB && f.test_view[0]){
@@ -217,10 +218,10 @@ void loop() {
             else if(!strcmp(v,"settings") && lv_screen_active()==dialScreen)settingsShow();
         }
         if(got==LINK_USB && Serial.availableForWrite()>0) {
-            Serial.printf("BSI %s id=%u s=%d wx=%d fpsTotal=%u tp=%d pm=%d heap=%u ps=%u up=%u lang=%d page=%d party=%d bat=%d vbus=%d rtc=%d reset=%d wait=%d off=%d anim=%d epoch=%lld saved=%lld asleep=%d eco=%d naps=%u secs=%u errs=%u mv=%d chg=%d rec=%d busy=%d clock=%s before=%lld\n",
+            Serial.printf("BSI %s id=%u s=%d wx=%d fpsTotal=%u tp=%d pm=%d heap=%u ps=%u up=%u lang=%d page=%d party=%d bat=%d vbus=%d rtc=%d reset=%d wait=%d off=%d anim=%d epoch=%lld saved=%lld asleep=%d eco=%d naps=%u secs=%u errs=%u mv=%d chg=%d rec=%d busy=%d clock=%s city=%d before=%lld\n",
                 WATCH_KEY,(unsigned)f.frame_id,(int)f.state,calendarSavedDay(),displayFrames(),touchReady(),powerOnline(),
                 (unsigned)ESP.getFreeHeap(),(unsigned)ESP.getFreePsram(),(unsigned)millis(),settingsGet().chinese,
-                standbyActive()?4:settingsActive()?5:coachActive()?6:dialPage(),calendarCelebrating(),battery,plugged,clockProbe(),esp_reset_reason(),settingsGet().standby_wait_s,settingsGet().screen_off_s,settingsGet().standby_anim,(long long)time(nullptr),(long long)savedClock(),sleeping,settingsGet().eco,napCount(),napSeconds(),napErrors(),(int)powerBattVoltageMv(),powerCharging(),voiceRecording(),voiceBusy(),clockLabel(),(long long)priorClock);
+                standbyActive()?4:settingsActive()?5:coachActive()?6:dialPage(),calendarCelebrating(),battery,plugged,clockProbe(),esp_reset_reason(),settingsGet().standby_wait_s,settingsGet().screen_off_s,settingsGet().standby_anim,(long long)time(nullptr),(long long)savedClock(),sleeping,settingsGet().eco,napCount(),napSeconds(),napErrors(),(int)powerBattVoltageMv(),powerCharging(),voiceRecording(),voiceBusy(),clockLabel(),calendarCity(),(long long)priorClock);
         DBG_PRINT("DISPLAY usb=%d battery=%d keep=%d volume=%d alerts=%d quiet=%d\n",
             settingsGet().usbAlways,settingsGet().batteryAlways,keepDisplayOn(settingsGet(),plugged,battery),
             settingsGet().volume,settingsGet().alerts,settingsGet().quietNight);

@@ -40,6 +40,7 @@ static lv_obj_t* langVal;
 static lv_obj_t *clockVal,*napVal,*batVal;
 static lv_obj_t* fwVal;
 static lv_obj_t* serialVal;
+static lv_obj_t *cityName,*cityVal;
 static lv_obj_t* ownerVal;
 static uint32_t showMs = 0;
 static lv_obj_t* cont;
@@ -342,6 +343,16 @@ void settingsInit() {
         lv_obj_add_event_cb(sw, switchCb, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)i);
     }
 
+    auto cityRow=row(cont,"",false);
+    cityName=lv_obj_get_child(cityRow,0);
+    cityVal=rowValue(cityRow,"");
+    lv_obj_set_style_text_color(cityVal,lv_color_hex(0xffd675),0);
+    lv_obj_add_event_cb(cityRow,[](lv_event_t*){
+        if(lv_tick_get()-showMs<180)return;
+        int next=(calendarCity()+1)%3;
+        if(!calendarSelectCity(next))lv_label_set_text(cityVal,trWatch("Retry","请重试"));
+        else lv_label_set_text(cityVal,calendarCityLabel());
+    },LV_EVENT_CLICKED,nullptr);
     batVal=rowValue(row(cont,"电池状态",false),"");
     clockVal=rowValue(row(cont,"时钟来源",false),"");
     r=row(cont,"离线校时",false);rowValue(r,"点击设置");
@@ -431,6 +442,8 @@ void settingsRefreshValues() {
 #endif
     lv_label_set_text(serialVal, m.serial);
     lv_label_set_text(ownerVal, m.owner);
+    lv_label_set_text(cityName,trWatch("Weather city","天气城市"));
+    lv_label_set_text(cityVal,calendarCityLabel());
     settingsSetLink(dialLinkText());
 }
 

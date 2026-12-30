@@ -194,7 +194,11 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                         print('Profile mismatch',flush=True)
                         raise OSError('firmware mismatch')
                     acknowledged=time.monotonic()
-                    if 'wx7' in msg and (' wx='+msg['wx7'].split(',')[1]+' ').encode() in line:week=msg['wx7']
+                    city=line.partition(b' city=')[2].partition(b' ')[0]
+                    if city in (b'0',b'1',b'2') and hasattr(wx,'select') and wx.select(int(city)):
+                        week=None
+                        next_push=0
+                    elif 'wx7' in msg and (' wx='+msg['wx7'].split(',')[1]+' ').encode() in line:week=msg['wx7']
                     if not received_status and b' before=' in line:
                         received_status=True
                         import re

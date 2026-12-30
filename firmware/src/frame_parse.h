@@ -13,6 +13,7 @@ struct Frame {
     char generated_at[32] = {0};
     char voice[16]{};
     char test_view[16]{};
+    char gift[27]={};
     char wx7[160]={};
     uint8_t session_count = 0;
     uint8_t session_states[8] = {0};
