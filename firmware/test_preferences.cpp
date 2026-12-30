@@ -1,6 +1,7 @@
 #include "src/settings_store.h"
 #include <cassert>
 #include <cstdio>
+bool requestPreview(int i){return i==3;}
 static int theme=0,city=0;
 int themeCount(){return 8;}
 int themeCurrent(){return theme;}
@@ -14,6 +15,7 @@ bool calendarSelectCity(int i){city=i;return true;}
 bool calendarSetPlace(const char*){return false;}
 #include "src/pref_protocol.h"
 int main(){
+    assert(applyPreference("preview=3") && !applyPreference("preview=4"));
     assert(applyPreference("bright=1") && settingsGet().brightness==1);
     assert(!applyPreference("bright=101") && !applyPreference("bright=0"));
     assert(!applyPreference("wait=31") && applyPreference("wait=120"));

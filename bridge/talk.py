@@ -145,6 +145,7 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
     in_native=False
     received_status=False
     controls=Controls()
+    probe=None
     update=None
     confirmed=None
     acknowledged=time.monotonic()
@@ -177,7 +178,19 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                     seen_slots=slots
                     next_push=0
             if BUNDLED and not record and pending=='ready' and now-acknowledged<6:
+                if probe is not None and probe.poll() is not None:
+                    result=probe.communicate()[0].strip()
+                    print("Permission",result if result in ("allowed","denied") else "unknown",flush=True)
+                    probe=None
                 update=controls.poll()
+                if update=="permission":
+                    update=None
+                    if probe is None:
+                        try:
+                            probe=subprocess.Popen([str(HERE/"VoiceDraft"),"--permission"],
+                                stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,text=True)
+                        except OSError:
+                            print("Permission unknown",flush=True)
                 if update=='sync':
                     print("Forecast request" if wx.refresh() else "Forecast disabled",flush=True)
                     update=None

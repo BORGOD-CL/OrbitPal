@@ -17,10 +17,10 @@ swiftc -O -parse-as-library bridge/LocalSpeech.swift -o "$engine/LocalSpeech"
 "$engine/Engine" --doctor
 cp -R mac/Avatars "$base/Resources/"
 cp mac/OrbitPal.swift "$stage/main.swift"
-swiftc -O "$stage/main.swift" mac/Preferences.swift -o "$base/MacOS/OrbitPal"
+swiftc -O "$stage/main.swift" mac/Preferences.swift mac/Cities.swift -o "$base/MacOS/OrbitPal"
 cp mac/Info.plist.in "$base/Info.plist"
 plutil -lint "$base/Info.plist"
-codesign --force --deep --sign - "$stage/OrbitPal.app"
+codesign --force --deep --sign "${ORBITPAL_SIGN_IDENTITY:--}" "$stage/OrbitPal.app"
 codesign -v --deep --strict "$stage/OrbitPal.app"
 if test -d "$app"; then mv "$app" "$stage/previous.app"; fi
 mv "$stage/OrbitPal.app" "$app"

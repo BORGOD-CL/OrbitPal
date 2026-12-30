@@ -1,5 +1,10 @@
 import AppKit
 import ApplicationServices
+// Probe only the process permission, never the focused field or clipboard.
+if CommandLine.arguments.contains("--permission"){
+    print(AXIsProcessTrusted() ? "allowed":"denied")
+    exit(0)
+}
 // Capture the focused editor identity at BOOT-down. No synthetic Return or Send.
 func attr(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
     var val: CFTypeRef?

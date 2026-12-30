@@ -14,6 +14,7 @@ static bool applyPreference(const char* command){
     if(sscanf(command,"%15[a-z]=%3[0-9]%c",key,digits,&extra)!=2 ||
        (digits[0]=='0' && digits[1]))return false;
     int v=atoi(digits);
+    if(!strcmp(key,"preview"))return v<=3 && requestPreview(v);
     if(!strcmp(key,"city"))return v<=2&&calendarSelectCity(v);
     if(!strcmp(key,"theme")){
         if(v>=themeCount())return false;

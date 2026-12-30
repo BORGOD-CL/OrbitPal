@@ -5,7 +5,7 @@
 <key>CFBundleExecutable</key><string>OrbitPal</string>
 <key>CFBundleIdentifier</key><string>io.orbitpal.desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1004</string>
+<key>CFBundleVersion</key><string>1005</string>
 <key>CFBundleShortVersionString</key><string>1.0.0</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>

@@ -10,15 +10,26 @@ final class PreferencesModel:ObservableObject {
     @Published var notice=""
     @Published var forecast=""
     @Published var waiting=false
+    @Published var permission="unknown"
+    @Published var lastSync:Date?
+    var checking=Date.distantPast
+    var preview=false
+    func checkPermission(){
+        guard ready,checking.timeIntervalSinceNow < -5 else{return}
+        checking=Date()
+        send("permission")
+    }
     var token="",place=""
     var stamp=Date.distantPast
     var request=0
     var busy:Bool {["recording","transcribing"].contains(host.state)}
     var ready:Bool {!token.isEmpty && stamp.timeIntervalSinceNow > -8 && !busy && !waiting}
     func reset(){
-        token="";values=[:];waiting=false;notice="";forecast="";place=""
+        permission="unknown";checking = .distantPast;lastSync=nil;token="";values=[:];waiting=false;notice="";forecast="";place=""
     }
     func consume(_ line:String)->Bool {
+        if line.hasPrefix("Permission "){permission=String(line.dropFirst(11));return true}
+        if line=="Forecast saved"{lastSync=Date()}
         if line.hasPrefix("Weather unavailable"){forecast=tr("Network unavailable. Retrying later.","天气获取失败，稍后重试");return true}
         if line.hasPrefix("Forecast "){
             forecast=line=="Forecast saved" ? tr("7 days saved on device","七日天气已保存到设备") :
@@ -31,16 +42,19 @@ final class PreferencesModel:ObservableObject {
         let nums=parts[3...16].compactMap(Int.init)
         guard nums.count==keys.count else{return true}
         let data=Dictionary(uniqueKeysWithValues:zip(keys,nums))
-        if !values.isEmpty && (values["city"] != data["city"] || place != parts[17]){forecast=""}
+        if !values.isEmpty && (values["city"] != data["city"] || place != parts[17]){forecast="";lastSync=nil}
         place=parts[17];stamp=Date();token=parts[1]
         values=data
-        if ack != 0 {waiting=false;notice=ack==1 ? tr("Applied","已应用"):tr("Rejected. Try again.","未应用，请重试")}
+        if checking == .distantPast {checkPermission()}
+        if ack != 0 {waiting=false;notice=ack==1 ? (preview ? tr("Played","已试听"):tr("Applied","已应用")):tr("Rejected. Try again.","未应用，请重试")}
         return true
     }
     func send(_ command:String){
         guard ready,let handle=host.input?.fileHandleForWriting else{return}
         do {
             try handle.write(contentsOf:Data((token+" "+command+"\n").utf8))
+            if command=="permission"{return}
+            preview=command.hasPrefix("preview=")
             if command=="sync"{forecast=tr("Requesting…","请求中…");return}
             waiting=true;request+=1
             let n=request
@@ -62,7 +76,7 @@ struct SettingsPanel:View {
     }
     @State private var light:Double?
     @State private var query=""
-    @State private var results=[String:String]()
+    @State private var results=[City]()
     @State private var searchStatus=""
     @State private var searchID=UUID()
     @AppStorage("menuLanguage") private var language=0
@@ -93,7 +107,7 @@ struct SettingsPanel:View {
                 }
                 Spacer()
                 note(host.status.title)
-                note("1.0 RC4")
+                note("1.0 RC5")
             }.padding(16).frame(width:180).background(.thinMaterial)
             Divider()
             VStack(alignment:.leading,spacing:0){
@@ -105,7 +119,7 @@ struct SettingsPanel:View {
                 Form{
                     if [0,4,5,7].contains(tab){local.disabled(model.busy || model.waiting)}
                     if [0,1,2,3,6].contains(tab){
-                        if model.values.isEmpty {Section{note(tr("Connect an OrbitPal RC4 with matching firmware.","请连接与所选平台匹配的 RC4 设备。"))}}
+                        if model.values.isEmpty {Section{note(tr("Connect an OrbitPal RC5 with matching firmware.","请连接与所选平台匹配的 RC5 设备。"))}}
                         else {device.disabled(!model.ready)}
                     }
                 }.formStyle(.grouped)
@@ -119,7 +133,7 @@ struct SettingsPanel:View {
                 }
             }.frame(maxWidth:.infinity)
         }.frame(width:716,height:526)
-        .onReceive(Timer.publish(every:2,on:.main,in:.common).autoconnect()){_ in model.objectWillChange.send()}
+        .onReceive(Timer.publish(every:2,on:.main,in:.common).autoconnect()){_ in model.objectWillChange.send();if tab==4 && host.window?.isVisible==true{model.checkPermission()}}
     }
     @ViewBuilder private var local:some View {
         switch tab{
@@ -138,8 +152,16 @@ struct SettingsPanel:View {
             Section{
                 Toggle(tr("Clipboard only","仅复制到剪贴板"),isOn:Binding(get:{host.clipboard},set:{_ in host.copyOnly()})).toggleStyle(.switch)
                 note(tr("Automatic paste keeps a clipboard copy. Messages are never sent automatically.","自动填入时也会保留剪贴板副本，消息需手动发送。"))
-                LabeledContent(tr("Accessibility","辅助功能"),value:AXIsProcessTrusted() ? tr("Allowed","已授权"):tr("Not granted","未授权"))
-                if !AXIsProcessTrusted(){Button(tr("Review permissions…","查看授权步骤…")){host.accessibilityHelp()}}
+                LabeledContent(tr("Paste helper","辅助功能 · 粘贴助手"),value:model.permission=="allowed" ? tr("Allowed","已授权"):model.permission=="denied" ? tr("Not granted","未授权"):tr("Not checked","待检测"))
+                if model.permission != "allowed"{
+                    note(tr("If access is unavailable, use the clipboard. After upgrading, remove the old entry and add this copy of OrbitPal.","未授权时可使用剪贴板。升级后若已开启却仍显示未授权，请移除旧条目，再添加当前应用。"))
+                    Button(tr("Review permissions…","查看授权步骤…")){host.accessibilityHelp()}
+                }
+                Button(tr("Check again","重新检测")){
+                    model.permission="unknown"
+                    model.checking = .distantPast
+                    model.checkPermission()
+                }.disabled(!model.ready)
             }
         case 5:
             Section{
@@ -148,7 +170,7 @@ struct SettingsPanel:View {
             }
         default:
             Section{
-                LabeledContent("OrbitPal",value:"1.0 RC4")
+                LabeledContent("OrbitPal",value:"1.0 RC5")
                 LabeledContent(tr("Bridge","桥接"),value:host.status.title)
                 LabeledContent(tr("Device","设备"),value:host.device ?? "—")
                 Link("GitHub · OrbitPal",destination:URL(string:"https://github.com/BORGOD-CL/OrbitPal")!)
@@ -171,13 +193,17 @@ struct SettingsPanel:View {
                 toggle("usb",tr("Always on with USB","USB 供电时常亮"))
                 toggle("battery",tr("Always on above 20% battery","电池电量高于 20% 时常亮"))
                 toggle("eco",tr("Battery saver","电池省电"))
+                note(tr("Allows low-power sleep on battery when the display is off.","使用电池且熄屏时，允许设备进入低功耗休眠。"))
             }
             Section(tr("When always-on is off","关闭常亮时")){
-                choice("wait",tr("Idle after","进入待机"),[30:"30 s",60:"60 s",120:"120 s"])
+                choice("wait",tr("Idle after","进入待机"),[30:tr("30 s","30 秒"),60:tr("60 s","60 秒"),120:tr("120 s","120 秒")])
                 toggle("anim",tr("Animated standby","待机动画"))
-                choice("off",tr("Standby duration","待机后熄屏"),[60:"1 min",300:"5 min",600:"10 min"]).disabled(value("anim")==0)
+                choice("off",tr("Standby duration","待机后熄屏"),[60:tr("1 min","1 分钟"),300:tr("5 min","5 分钟"),600:tr("10 min","10 分钟")]).disabled(value("anim")==0)
             }
-            Section{toggle("breath",tr("Status animation","状态动画"))}
+            Section{
+                toggle("breath",tr("Status animation","状态动画"))
+                note(tr("Moves the character when task status changes.","任务状态变化时，主页角色会轻轻动一下。"))
+            }
         case 2:
             Section{
                 choice("volume",tr("Volume","音量"),[0:tr("Mute","静音"),1:tr("Soft","轻声"),2:tr("Standard","标准")])
@@ -185,10 +211,18 @@ struct SettingsPanel:View {
                 note(tr("The device stays silent while the display is off.","屏幕熄灭时所有提示音静音。"))
             }
             Section(tr("Alerts","事件提示")){
-                toggle("done",tr("Completed","任务完成"),0)
-                toggle("review",tr("Needs review","等待确认"),1)
-                toggle("fail",tr("Failed","任务失败"),2)
-                toggle("release",tr("Mic released","录音结束"),3)
+                ForEach(0..<4,id:\.self){i in
+                    let text=[tr("Completed","任务完成"),tr("Needs review","等待确认"),tr("Failed","任务失败"),tr("Mic released","录音结束")][i]
+                    HStack{
+                        Text(text)
+                        Spacer()
+                        Button{model.send("preview=\(i)")}label:{
+                            Label(tr("Preview","试听"),systemImage:"play.fill")
+                        }.buttonStyle(.bordered).disabled(value("volume")==0 || host.device?.contains("RC5") != true)
+                        toggle(["done","review","fail","release"][i],text,i).labelsHidden()
+                    }
+                }
+                note(tr("Plays on the awake RC5 device, even during quiet hours. Mute disables preview.","试听从亮屏的 RC5 设备播放，不受夜间时段限制。静音时无法试听。"))
             }
         case 3:weather
         default:
@@ -198,8 +232,9 @@ struct SettingsPanel:View {
                         Button{model.send("theme=\(i)")}label:{
                             VStack{
                                 if let url=Bundle.main.url(forResource:String(i),withExtension:"png",subdirectory:"Avatars"),let img=NSImage(contentsOf:url){
-                                    Image(nsImage:img).resizable().frame(width:240,height:240).offset(y:56).frame(width:78,height:78).clipShape(Circle())
+                                    Image(nsImage:img).resizable().frame(width:80,height:80).padding(5).background(Color.black,in:Circle())
                                         .overlay(Circle().stroke(value("theme")==i ? Color.accentColor:Color.clear,lineWidth:3))
+                                        .overlay(alignment:.bottomTrailing){if value("theme")==i{Image(systemName:"checkmark.circle.fill").foregroundStyle(.white,Color.accentColor).font(.title3)}}
                                 }
                                 Text(["Q达鸭","大富翁","蔡小包","娜美","BSI-曦","预小助","章小鱼","flops"][i])
                             }.padding(4)
@@ -211,7 +246,7 @@ struct SettingsPanel:View {
     }
     private var cities:[Int:String]{
         var c=[0:tr("Follow Mac","跟随电脑"),1:tr("Hangzhou","杭州"),2:tr("Beijing","北京")]
-        if value("city")==3{c[3]=String(model.place.prefix(while:{$0 != ","}))}
+        if value("city")==3{c[3]=City.catalog.first{$0.command=="place="+model.place}?.label ?? String(model.place.prefix(while:{$0 != ","}))}
         return c
     }
     @ViewBuilder private var weather:some View{
@@ -221,16 +256,20 @@ struct SettingsPanel:View {
                 Button(tr("Sync now","立即同步")){model.send("sync")}
                 note(model.forecast)
             }
+            if let date=model.lastSync{
+                note(tr("Last confirmed · ","上次同步 · ")+date.formatted(date:.abbreviated,time:.shortened))
+            }
             note(tr("Seven days · refreshed every 6 hours and at midnight (UTC+8).","七日预报 · 北京时间每 6 小时和午夜刷新。"))
         }
         Section(tr("Find a city in China","搜索国内城市")){
             HStack{
                 TextField(tr("City name or pinyin","城市名或拼音"),text:$query).onSubmit(search)
+                    .onChange(of:query){_,_ in searchID=UUID();results=[];searchStatus=""}
                 Button(tr("Search","搜索"),action:search).disabled(query.isEmpty)
             }
             if !searchStatus.isEmpty{note(searchStatus)}
-            ForEach(results.keys.sorted(),id:\.self){name in
-                LabeledContent(name){Button(tr("Use","使用")){if let command=results[name]{model.send(command)}}}
+            ForEach(results){city in
+                LabeledContent(city.label){Button(tr("Use","使用")){model.send(city.command)}}
             }
             note(tr("Other searches go to Open-Meteo. No GPS access. Custom names appear in Latin letters.","内置城市以外的搜索词会发送至 Open-Meteo。无需定位，自选城市在设备上显示拉丁字母。"))
         }
@@ -238,11 +277,10 @@ struct SettingsPanel:View {
     private func search(){
         let text=query.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !text.isEmpty else{return}
-        let id=UUID();searchID=id;results=[:];searchStatus=""
-        let local=["杭州 Hangzhou":"city=1","北京 Beijing":"city=2","上海 Shanghai":"place=Shanghai,3123,12147","广州 Guangzhou":"place=Guangzhou,2313,11326","深圳 Shenzhen":"place=Shenzhen,2254,11406","成都 Chengdu":"place=Chengdu,3066,10407","南京 Nanjing":"place=Nanjing,3206,11880","武汉 Wuhan":"place=Wuhan,3059,11431"]
-        results=local.filter{$0.key.localizedCaseInsensitiveContains(text)}
+        let id=UUID();searchID=id;results=City.local(text);searchStatus=""
         guard results.isEmpty else{return}
-        var parts=URLComponents(string:"https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&countryCode=CN")!
+        var parts=URLComponents(string:"https://geocoding-api.open-meteo.com/v1/search?count=20&format=json&countryCode=CN")!
+        parts.queryItems?.append(URLQueryItem(name:"language",value:tr("en","zh")))
         parts.queryItems?.append(URLQueryItem(name:"name",value:text))
         guard let url=parts.url else{return}
         searchStatus=tr("Searching…","搜索中…")
@@ -251,15 +289,7 @@ struct SettingsPanel:View {
                 let (data,_)=try await URLSession.shared.data(for:URLRequest(url:url,timeoutInterval:10))
                 guard searchID==id else{return}
                 let json=try JSONSerialization.jsonObject(with:data) as? [String:Any]
-                for row in json?["results"] as? [[String:Any]] ?? []{
-                    guard row["country_code"] as? String=="CN",let name=row["name"] as? String,
-                          let x=row["latitude"] as? Double,let y=row["longitude"] as? Double,
-                          (3...54).contains(x),(73...136).contains(y) else{continue}
-                    let slug=name.folding(options:.diacriticInsensitive,locale:nil).filter{$0.isASCII && ($0.isLetter || $0.isNumber)}
-                    guard !slug.isEmpty else{continue}
-                    let a=Int((x*100).rounded()),b=Int((y*100).rounded())
-                    results["\(name) · \(row["admin1"] as? String ?? "") (\(x.formatted(.number.precision(.fractionLength(2)))), \(y.formatted(.number.precision(.fractionLength(2)))))"]="place=\(slug.prefix(14)),\(a),\(b)"
-                }
+                results=City.online(json?["results"] as? [[String:Any]] ?? [],query:text)
                 searchStatus=results.isEmpty ? tr("No match. Try pinyin.","没有匹配城市，请尝试拼音。"):""
             }catch{if searchID==id{searchStatus=tr("Search unavailable","网络搜索不可用")}}
         }

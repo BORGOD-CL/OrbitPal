@@ -30,3 +30,12 @@ def test_no_replay(monkeypatch):
         assert link.poll() is None
         writer.write((link.session+' theme=7\n').encode())
         assert link.poll()=='theme=7'
+        writer.write((link.session+' permission\n'+link.session+' bright=71\n').encode())
+        assert link.poll()=='permission'
+        assert link.poll()=='bright=71'
+
+def test_rc5_actions():
+    assert COMMAND.fullmatch("permission")
+    assert all(COMMAND.fullmatch(f"preview={n}") for n in range(4))
+    assert not COMMAND.fullmatch("preview=4")
+    assert not COMMAND.fullmatch("preview=1;gift=H")

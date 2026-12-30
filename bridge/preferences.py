@@ -8,7 +8,7 @@ PLACE = r'[a-zA-Z0-9-]{1,14},[0-9]{3,4},[0-9]{4,5}'
 COMMAND = re.compile(
     r'(?:lang|usb|battery|anim|breath|eco|quiet|done|review|fail|release)=[01]'
     r'|bright=(?:[1-9][0-9]?|100)|wait=(?:30|60|120)|off=(?:60|300|600)'
-    r'|(?:volume|city)=[0-2]|theme=[0-7]|place=' + PLACE + r'|sync'
+    r'|(?:volume|city)=[0-2]|preview=[0-3]|theme=[0-7]|place=' + PLACE + r'|sync|permission'
 )
 
 def location(value):
@@ -27,9 +27,10 @@ class Controls:
     def poll(self):
         if not self.active or sys.stdin is None:
             return
-        if not select.select([sys.stdin],[],[],0)[0]:
-            return
-        self.buf+=os.read(sys.stdin.fileno(),1024)
+        if b'\n' not in self.buf:
+            if not select.select([sys.stdin],[],[],0)[0]:
+                return
+            self.buf+=os.read(sys.stdin.fileno(),1024)
         while b'\n' in self.buf:
             raw,self.buf=self.buf.split(b'\n',1)
             token,_,cmd=raw.decode('ascii','replace').partition(' ')

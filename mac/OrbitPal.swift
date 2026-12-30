@@ -132,12 +132,12 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     func menuNeedsUpdate(_ menu:NSMenu){
         menu.removeAllItems()
-        menu.addItem(NSMenuItem(title:"OrbitPal   1.0 RC4",action:nil,keyEquivalent:""))
+        menu.addItem(NSMenuItem(title:"OrbitPal   1.0 RC5",action:nil,keyEquivalent:""))
         menu.addItem(status)
         if let device=device {menu.addItem(NSMenuItem(title:device,action:nil,keyEquivalent:""))}
         add(tr("Settings…","设置…"),#selector(preferences))
         menu.items.last?.keyEquivalent=","
-        if !clipboard && !AXIsProcessTrusted(){
+        if !clipboard && prefs.permission=="denied"{
             add(tr("Allow automatic paste…","授权自动填入…"),#selector(accessibilityHelp))
         }
         menu.addItem(.separator())
@@ -248,7 +248,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     func applicationWillTerminate(_ notification:Notification){stop()}
 }
 if CommandLine.arguments.contains("--self-test"){
-    precondition(deviceInfo("Device info 99 1.0-RC4")=="USB   ·   99%   ·   1.0-RC4")
+    precondition(deviceInfo("Device info 99 1.0-RC5")=="USB   ·   99%   ·   1.0-RC5")
     precondition(deviceInfo("Device info 201 unknown")==nil)
     precondition(arguments("codex",false,true).contains("--anonymous"))
     precondition(arguments("qoder",true,false)==["qoder","--status","--clipboard-only"])
@@ -262,10 +262,18 @@ if CommandLine.arguments.contains("--self-test"){
     precondition(event("Agent state=idle")==nil)
     precondition(FileManager.default.isExecutableFile(atPath:engine.path))
     _ = NSApplication.shared
+    precondition(City.local("江苏省苏州市").first?.slug=="Suzhou")
+    precondition(City.local("苏州").count==1 && City.local("suzhou").first?.province=="江苏")
+    precondition(City.local("宿州").first?.province=="安徽")
+    let sample:[String:Any]=["name":"嘉兴","country_code":"CN","longitude":120.75,"latitude":30.75,"feature_code":"PPLA2"]
+    var airport=sample
+    airport["feature_code"]="AIRP"
+    precondition(City.online([airport,sample],query:"嘉兴").count==1)
     let demo=MenuController()
     demo.setState("online")
     let model=demo.prefs
     precondition(model.consume("Prefs session 0 0 80 1 0 60 1 300 1 1 2 7 1 0 3 Chengdu,3066,10407"))
+    precondition(model.consume("Permission allowed") && model.permission=="allowed")
     precondition(model.ready && model.values["bright"]==80 && model.values["city"]==3)
     for i in 0..<8{
         let url=Bundle.main.url(forResource:String(i),withExtension:"png",subdirectory:"Avatars")!

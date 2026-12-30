@@ -105,6 +105,13 @@ static bool syncTime(const char* iso) {
     return true;
 }
 
+#include "chime.h"
+static bool requestPreview(int index){
+    static uint32_t lastPreview=0;
+    if(sleeping || voiceBusy() || (lastPreview && millis()-lastPreview<1200))return false;
+    lastPreview=millis();
+    return previewCue(static_cast<Cue>(index));
+}
 #include "pref_protocol.h"
 void setup() {
     Serial.setRxBufferSize(2048);
@@ -205,7 +212,7 @@ void loop() {
         int applied=0;
         if(got==LINK_USB && f.pref[0]){
             applied=!voiceBusy() && applyPreference(f.pref)?1:-1;
-            if(applied==1){
+            if(applied==1 && strncmp(f.pref,"preview=",8)){
                 if(!sleeping)displaySetBrightness(settingsGet().brightness);
                 settingsExternal();
             }
@@ -227,7 +234,7 @@ void loop() {
             else if(!strcmp(v,"settings") && lv_screen_active()==dialScreen)settingsShow();
         }
         if(got==LINK_USB && Serial.availableForWrite()>0) {
-            Serial.printf("BSI %s id=%u s=%d wx=%d fpsTotal=%u tp=%d pm=%d heap=%u ps=%u up=%u lang=%d page=%d party=%d bat=%d vbus=%d rtc=%d reset=%d wait=%d off=%d anim=%d epoch=%lld saved=%lld asleep=%d eco=%d naps=%u secs=%u errs=%u mv=%d chg=%d rec=%d busy=%d fw=1.0-RC4 clock=%s city=%d before=%lld\n",
+            Serial.printf("BSI %s id=%u s=%d wx=%d fpsTotal=%u tp=%d pm=%d heap=%u ps=%u up=%u lang=%d page=%d party=%d bat=%d vbus=%d rtc=%d reset=%d wait=%d off=%d anim=%d epoch=%lld saved=%lld asleep=%d eco=%d naps=%u secs=%u errs=%u mv=%d chg=%d rec=%d busy=%d fw=1.0-RC5 clock=%s city=%d before=%lld\n",
                 WATCH_KEY,(unsigned)f.frame_id,(int)f.state,calendarSavedDay(),displayFrames(),touchReady(),powerOnline(),
                 (unsigned)ESP.getFreeHeap(),(unsigned)ESP.getFreePsram(),(unsigned)millis(),settingsGet().chinese,
                 standbyActive()?4:settingsActive()?5:coachActive()?6:dialPage(),calendarCelebrating(),battery,plugged,clockProbe(),esp_reset_reason(),settingsGet().standby_wait_s,settingsGet().screen_off_s,settingsGet().standby_anim,(long long)time(nullptr),(long long)savedClock(),sleeping,settingsGet().eco,napCount(),napSeconds(),napErrors(),(int)powerBattVoltageMv(),powerCharging(),voiceRecording(),voiceBusy(),clockLabel(),calendarCity(),(long long)priorClock);
