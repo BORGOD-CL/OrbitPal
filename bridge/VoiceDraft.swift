@@ -84,10 +84,11 @@ func nativeSession(_ input:AXUIElement) -> Bool {
               AXUIElementPerformAction(start,kAXPressAction as CFString) == .success else{return false}
         print("native");fflush(stdout)
         let finish=readLine()=="finish"
-        let labels:Set<String>=finish ? ["Finish dictation","完成听写","结束听写"] : ["Cancel dictation","取消听写"]
-        for _ in 0..<5 {
+        let labels:Set<String>=finish ? ["Stop dictation","停止听写","停止聽寫","Finish dictation","完成听写","结束听写"] : ["Cancel dictation","取消听写"]
+        for _ in 0..<10 {
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier==app.processIdentifier else{break}
-            if let control=button(root,labels) {
+            // Exact labels only. Never activate "Finish dictation and send".
+            if let control=button(root,labels), attr(control,kAXEnabledAttribute) as? Bool != false {
                 if AXUIElementPerformAction(control,kAXPressAction as CFString) == .success {
                     print("closed");return true
                 }
