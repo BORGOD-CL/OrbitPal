@@ -16,7 +16,7 @@ void BleTransport::notifyAck(uint32_t){}
 #include <NimBLEDevice.h>
 #include <Preferences.h>
 #include <lvgl.h>
-#include <tusb.h>
+#include "debug_io.h"
 #include <atomic>
 #include "frame_parse.h"
 
@@ -58,7 +58,7 @@ class Peer final: public NimBLEServerCallbacks {
 };
 class RxCallbacks final: public NimBLECharacteristicCallbacks {
     void onWrite(NimBLECharacteristic* c,ble_gap_conn_desc* d) override {
-        if(peer!=d->conn_handle || tud_cdc_connected())return;
+        if(peer!=d->conn_handle || dbgOn())return;
         auto value=c->getValue();
         inst->onWrite((const uint8_t*)value.data(),value.size());
     }
@@ -95,7 +95,7 @@ void BleTransport::begin(){
     if(NimBLEDevice::getNumBonds())adv->start();
 }
 bool BleTransport::configure(const char* code){
-    if(!tud_cdc_connected())return false;
+    if(!dbgOn())return false;
     bool off=!strcmp(code,"off");
     if(!off && (strlen(code)!=8 || strspn(code,"0123456789abcdef")!=8))return false;
     Preferences p;
@@ -141,13 +141,13 @@ void BleTransport::tick(){
 }
 bool BleTransport::send(const uint8_t* data,size_t len){
     int id=peer;
-    if(id<0 || !txChr || tud_cdc_connected())return false;
+    if(id<0 || !txChr || dbgOn())return false;
     auto server=NimBLEDevice::getServer();
     int mtu=server->getPeerMTU(id);
     if(mtu<23)return false;
     uint32_t start=millis();
     while(len){
-        if(peer!=id || tud_cdc_connected() || millis()-start>2000)return false;
+        if(peer!=id || dbgOn() || millis()-start>2000)return false;
         // Reserve buffers for incoming heartbeat writes, responses and security.
         if(os_msys_num_free()<=5){delay(2);continue;}
         size_t n=min(len,(size_t)mtu-3);
@@ -197,7 +197,7 @@ void BleTransport::onWrite(const uint8_t* d, size_t n) {
 
 bool BleTransport::poll(Frame& out) {
     static char message[sizeof(pending_)];
-    bool eligible=peer>=0 && !tud_cdc_connected();
+    bool eligible=peer>=0 && !dbgOn();
     portENTER_CRITICAL(&frameLock);
     bool ready=have_ && eligible;
     if(ready)memcpy(message,pending_,pendingLen_+1);

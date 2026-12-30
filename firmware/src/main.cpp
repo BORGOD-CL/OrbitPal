@@ -191,8 +191,17 @@ void loop() {
     if(!voiceBusy())pollPower();
     Frame f;
     LinkType got = LINK_NONE;
-    if (usb.poll(f)) got = LINK_USB;
-    else if (!voiceRecording() && (!tud_cdc_connected() || !everFrame || millis()-lastFrameMs>15000) && wifi.poll(f)) got = LINK_WIFI;
+    // CDC can retain DTR after a battery-powered unplug. Sample VBUS
+    // on the main loop only. A new valid USB frame always wins this tick.
+    static uint32_t checkedAt=0;
+    bool lost=false;
+    if(usbPriority().active() && millis()-checkedAt>=500){
+        checkedAt=millis();
+        lost=powerOnline() && !powerPlugged();
+    }
+    usbPriority().tick(millis(),tud_cdc_connected(),lost,voiceBusy());
+    if (usb.poll(f)) { usbPriority().accept(millis()); got = LINK_USB; }
+    else if (!voiceRecording() && (!dbgOn() || !everFrame || millis()-lastFrameMs>15000) && wifi.poll(f)) got = LINK_WIFI;
     else if (ble.poll(f)) got = LINK_BLE;
     static LinkType source=LINK_NONE;
     static uint32_t testWake=0;
@@ -302,7 +311,7 @@ void loop() {
     if(voiceBusy()){testWake=millis();tapCount=0;lv_timer_handler();delay(2);return;}
     wifi.processPortal();
     // Non-USB frames remain live independently of the CDC port.
-    bool linkDown=everFrame && source==LINK_USB && !tud_cdc_connected() && now-lastFrameMs>5000;
+    bool linkDown=everFrame && source==LINK_USB && !dbgOn() && now-lastFrameMs>5000;
     bool stale=everFrame && now-lastFrameMs>15000;
     static bool lastStale=false;
     if(linkDown!=lastLinkDown){dialSetLinkGray(linkDown);lastLinkDown=linkDown;}
@@ -373,7 +382,7 @@ void loop() {
     else if(!darkAt)darkAt=millis();
     else if(millis()-darkAt>3000){
         darkAt=millis();
-        IdleConditions gate{settingsGet().eco,sleeping,battery>=0,powerPlugged(),tud_cdc_connected(),voiceBusy(),wifi.portalActive(),ble.connected()||WiFi.status()==WL_CONNECTED};
+        IdleConditions gate{settingsGet().eco,sleeping,battery>=0,powerPlugged(),dbgOn(),voiceBusy(),wifi.portalActive(),ble.connected()||WiFi.status()==WL_CONNECTED};
         if(gate.mayNap()){
             if(batteryNap(ble,wifi)){manualSleep=false;goHome();testWake=millis();dialTick();}
             darkAt=millis();

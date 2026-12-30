@@ -4,7 +4,8 @@
 #ifdef ARDUINO
 #include <Arduino.h>
 #include <tusb.h>
-static inline bool dbgOn() { return tud_cdc_connected(); }
+#include "usb_priority.h"
+static inline bool dbgOn() { return usbPriority().active() && tud_cdc_connected(); }
 #define DBG_PRINT(...) do { if (dbgOn()) Serial.printf(__VA_ARGS__); } while (0)
 #define DBG_PRINTLN(s) do { if (dbgOn()) Serial.println(s); } while (0)
 #else

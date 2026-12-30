@@ -4,7 +4,7 @@
 #include <driver/gpio.h>
 #include <esp_timer.h>
 #include <esp_bt.h>
-#include <tusb.h>
+#include "debug_io.h"
 #include "battery_sleep.h"
 #include "clock_guard.h"
 #include "offline_policy.h"
@@ -35,7 +35,7 @@ bool batteryNap(BleTransport& bt,WifiTransport& net){
         if(keyOk && esp_sleep_enable_gpio_wakeup()==ESP_OK){
             clockCheckpoint();
             uint32_t snapshotMs=millis();
-            while(!powerPlugged() && powerOnline() && !tud_cdc_connected()){
+            while(!powerPlugged() && powerOnline() && !dbgOn()){
                 if(powerKeyShortPressed() || digitalRead(0)==LOW || (touchOk && !gpio_get_level(touch))){wake=true;break;}
                 if(esp_sleep_enable_timer_wakeup(touchOk?800000:120000)!=ESP_OK){errors++;break;}
                 int64_t before=esp_timer_get_time();

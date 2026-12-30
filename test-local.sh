@@ -6,6 +6,8 @@ trap 'rm -rf "$tmp"' EXIT
 (cd firmware
  clang++ -std=c++17 test_ble_off.cpp src/ble_transport.cpp -o "$tmp/ble_off"
  "$tmp/ble_off"
+ clang++ -std=c++17 test_usb_priority.cpp -o "$tmp/usb_priority"
+ "$tmp/usb_priority"
  clang++ -std=c++17 test_preferences.cpp src/settings_store.cpp -o "$tmp/prefs"
  "$tmp/prefs"
  clang++ -std=c++17 test_holiday.cpp -o "$tmp/cn"
