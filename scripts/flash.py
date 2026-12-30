@@ -1,5 +1,10 @@
 """App-only upgrade for an already provisioned OrbitPal. No write by default."""
 import argparse
+import errno
+try:
+    from termios import error as TerminalError
+except ImportError:
+    TerminalError = OSError
 import hashlib
 import time
 from pathlib import Path
@@ -88,8 +93,11 @@ def main():
         try:
             with serial.Serial(port.device, 1200, timeout=.2, exclusive=True):
                 time.sleep(.1)
-        except OSError as err:
-            if err.errno!=6:raise
+        except (OSError, TerminalError) as err:
+            # macOS can remove the CDC node during tcsetattr. Re-check
+            # bootloader identity below before permitting any flash operation.
+            if not err.args or err.args[0] != errno.ENXIO:
+                raise
             print("USB reset during 1200bps touch; check bootloader identity")
     esp = connect(args.write)
     try:
