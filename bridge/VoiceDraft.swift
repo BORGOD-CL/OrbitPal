@@ -164,23 +164,24 @@ func deliverDraft(_ text:String) -> String {
     guard AXIsProcessTrusted() else{return "denied"}
     guard let start=target else{return "noeditor"}
     guard let current=editor(), CFEqual(start,current) else{return "moved"}
-    guard let item=pasteItem(),
-          attr(current,kAXRoleAttribute) as? String=="AXTextArea",
+    guard let item=pasteItem() else{return "nomenu"}
+    guard attr(current,kAXRoleAttribute) as? String=="AXTextArea",
           let before=attr(current,kAXValueAttribute) as? String,
           let selected=attr(current,kAXSelectedTextRangeAttribute),
-          CFGetTypeID(selected)==AXValueGetTypeID() else{return "copied"}
+          CFGetTypeID(selected)==AXValueGetTypeID() else{return "selection"}
     var range=CFRange()
     guard AXValueGetValue(selected as! AXValue,.cfRange,&range),
-          let expected=expectedDraft(before,range,text), expected != before,
-          board.changeCount==version, let focus=editor(), CFEqual(focus,start),
-          AXUIElementPerformAction(item,kAXPressAction as CFString) == .success else{return "copied"}
+          let expected=expectedDraft(before,range,text), expected != before else{return "selection"}
+    guard let focus=editor(), CFEqual(focus,start) else{return "moved"}
+    guard board.changeCount==version else{return "changed"}
+    guard AXUIElementPerformAction(item,kAXPressAction as CFString) == .success else{return "unconfirmed"}
     // Wait for the editor to commit the paste. Never retry an uncertain paste.
     for _ in 0..<12 {
         usleep(60000)
         guard let focus=editor(),CFEqual(start,focus) else{break}
         if attr(focus,kAXValueAttribute) as? String == expected {return "inserted"}
     }
-    return "copied"
+    return "unconfirmed"
 }
 
 if CommandLine.arguments.contains("--diagnose") {

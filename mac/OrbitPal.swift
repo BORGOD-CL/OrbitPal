@@ -174,6 +174,14 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
                     prefs.pasteReason=tr("Copied. Allow Accessibility to paste.","已复制。请授权辅助功能以自动填入。")
                 case "Paste fallback noeditor":
                     prefs.pasteReason=tr("Copied. Click the chat input before recording.","已复制。录音前请先点一下聊天输入框。")
+                case "Paste fallback nomenu":
+                    prefs.pasteReason=tr("Copied. Edit → Paste was unavailable.","已复制。当前应用的「编辑 → 粘贴」不可用。")
+                case "Paste fallback selection":
+                    prefs.pasteReason=tr("Copied. Check the cursor or selection in the chat input.","已复制。请检查聊天框的光标或选区。")
+                case "Paste fallback changed":
+                    prefs.pasteReason=tr("Clipboard changed. Automatic paste stopped.","剪贴板已发生变化，已停止自动填入。")
+                case "Paste fallback unconfirmed":
+                    prefs.pasteReason=tr("Check the draft before pasting again. Insertion could not be confirmed.","未能确认是否填入。请先检查草稿，避免重复粘贴。")
                 case "Paste fallback moved":
                     prefs.pasteReason=tr("Copied. Focus changed during recording.","已复制。录音期间输入框焦点发生了变化。")
                 default:break

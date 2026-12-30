@@ -321,7 +321,7 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                             reply,_=target.communicate(text+'\n',timeout=5)
                             target=None
                             result=reply.strip()
-                            if result in ('denied','noeditor','moved'):
+                            if result in ('denied','noeditor','moved','nomenu','selection','changed','unconfirmed'):
                                 print('Paste fallback',result,flush=True)
                                 result='copied'
                             pending=result if result in ('inserted','copied') else 'empty'
