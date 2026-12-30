@@ -35,7 +35,11 @@
 
 ## 按键与手势
 
-![BOOT 短按回主页，按住约 0.45 秒开始录音，松开转写。PWR 短按息屏或唤醒，录音时短按取消。](docs/orbit-buttons.png)
+**屏幕正对你，USB-C 接口朝下。** 右上方约 2 点钟是 PWR，右下方约 4 点钟是 BOOT。[微雪原理图与按键布局（第 2 页）](https://files.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.75C/ESP32-S3-Touch-AMOLED-1.75C-schematic.pdf#page=2)
+
+![右上 PWR 短按息屏或唤醒，录音时短按取消。右下 BOOT 短按回主页，按住说话，松开转写。](docs/orbit-keymap.png)
+
+录音前先点进 Mac 输入框，按住 BOOT 约 0.45 秒，看到计时再说话。松开后由你核对并发送。
 
 ![主页右滑看今日概览，左滑看任务，再左滑看日历天气。上滑看消息，下滑进设置。轻点角色待机，长按约一秒换角色。](docs/orbit-gestures.png)
 
