@@ -9,6 +9,8 @@ class HooksState:
         self._last = None
         self._slots={}
         self._done=set()
+        self._turns={}
+        self._ended={}
         self._day=None
         self._lock=threading.Lock()
 
@@ -18,23 +20,36 @@ class HooksState:
             self._day=today
             self._done.clear()
 
-    def event(self,state,slot,completed=False):
+    def event(self,state,slot,completed=False,turn=None):
         with self._lock:
             self._roll_day()
+            terminal=state in ('idle','error','cancelled')
+            if turn:
+                key=(slot,turn)
+                if key in self._ended:return
+                if terminal:
+                    if self._turns.get(slot,turn)!=turn:return
+                    self._ended[key]=True
+                    if len(self._ended)>1024:self._ended.pop(next(iter(self._ended)))
+                    self._turns.pop(slot,None)
+                else:
+                    self._turns[slot]=turn
             if completed and len(self._done)<65535:
                 self._done.add(slot)
             # Keep short-lived stop markers while the local database catches up.
             if len(self._slots)>=64 and slot not in self._slots:
                 oldest=min(self._slots,key=lambda k:self._slots[k][1])
                 self._slots.pop(oldest)
-            ttl=30 if state in ('idle','error') else 900
-            self._slots[slot]=(state,time.monotonic()+ttl)
+                self._turns.pop(oldest,None)
+            ttl=30 if terminal else 900
+            self._slots[slot]=(state,time.monotonic()+ttl,completed)
 
     def summary(self,db_slots=()):
         with self._lock:
             self._roll_day()
             now=time.monotonic()
             self._slots={k:v for k,v in self._slots.items() if v[1]>now}
+            self._turns={k:v for k,v in self._turns.items() if k in self._slots}
             merged=dict.fromkeys(db_slots,'running')
             merged.update({k:v[0] for k,v in self._slots.items()})
             states=list(merged.values())
@@ -48,12 +63,12 @@ class HooksState:
     def task_states(self):
         with self._lock:
             now=time.monotonic()
-            return {key:(state,key in self._done) for key,(state,end) in self._slots.items() if end>now}
+            return {key:(state,completed) for key,(state,end,completed) in self._slots.items() if end>now}
 
     def waiting_slots(self):
         with self._lock:
             now=time.monotonic()
-            return {k for k,(state,end) in self._slots.items() if state=='awaiting' and end>now}
+            return {k for k,(state,end,_) in self._slots.items() if state=='awaiting' and end>now}
 
     def snapshot(self):
         return self.summary()[:2]

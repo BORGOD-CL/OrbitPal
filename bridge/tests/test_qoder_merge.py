@@ -18,15 +18,15 @@ def test_events_without_database(monkeypatch,tmp_path):
     h=HooksState()
     srv=start_hooks_server(h,0)
     def emit(event,sid):
-        send(dict(hook_event_name=event,session_id=sid),srv.server_port)
+        send(dict(hook_event_name='QueryEnd',reason=event,session_id=sid) if event in ('end_turn','error','abort') else dict(hook_event_name=event,session_id=sid),srv.server_port)
     try:
-        emit('Stop','A')
-        emit('Stop','A')
-        emit('SessionEnd','B')
-        emit('StopFailure','C')
+        emit('end_turn','A')
+        emit('end_turn','A')
+        emit('abort','B')
+        emit('error','C')
         assert q.sample(h)==dict(state='error',done=1)
         emit('UserPromptSubmit','C')
-        emit('Stop','C')
+        emit('end_turn','C')
         assert q.sample(h)==dict(state='idle',done=2)
         h._day=datetime.date.today()-datetime.timedelta(days=1)
         assert q.sample(h)==dict(state='idle')
@@ -70,7 +70,7 @@ def test_partial_database_merge(monkeypatch,tmp_path):
 def test_failure_recovery_and_expiry(monkeypatch):
     for name in ('PermissionDenied','PostToolUseFailure'):
         info=normalize(dict(hook_event_name=name,session_id='X',error='sensitive'))
-        assert info==dict(state='error',slot=slot_id('X'))
+        assert info==dict(state='running',slot=slot_id('X'))
     h=HooksState()
     monkeypatch.setattr(time,'monotonic',lambda:100)
     h.event('idle',slot_id('X'))
@@ -95,8 +95,8 @@ qoder_hook.send(json.load(sys.stdin),int(sys.argv[1]))
 """
     try:
         for name,state in [('UserPromptSubmit','running'),('PermissionRequest','awaiting'),
-                           ('PermissionDenied','error'),('PostToolUse','running'),('Stop','idle')]:
-            payload=dict(hook_event_name=name,session_id='private-session',
+                           ('PermissionDenied','running'),('PostToolUse','running'),('Stop','running'),('QueryEnd','idle')]:
+            payload=dict(hook_event_name=name,reason='end_turn',session_id='private-session',
                          last_assistant_message='secret answer',prompt='secret prompt')
             r=subprocess.run([sys.executable,'-c',program,str(srv.server_port)],
                              cwd=Path(qoder_hook.__file__).parent,

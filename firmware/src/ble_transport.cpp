@@ -1,7 +1,20 @@
+#include "ble_transport.h"
+
+// v1.0 defaults to USB. Neither boot nor wake may initialize the BLE stack.
+#if !defined(ORBITPAL_EXPERIMENTAL_BLE) || !ORBITPAL_EXPERIMENTAL_BLE
+BleTransport* BleTransport::instance(){return nullptr;}
+bool BleTransport::connected(){return false;}
+bool BleTransport::pause(){return true;}
+void BleTransport::resume(){}
+void BleTransport::begin(){}
+void BleTransport::onWrite(const uint8_t*,size_t){}
+bool BleTransport::poll(Frame&){return false;}
+void BleTransport::notifyAck(uint32_t){}
+#else
 #include "watch_profile.h"
 #include <Arduino.h>
 #include <NimBLEDevice.h>
-#include "ble_transport.h"
+
 #include "frame_parse.h"
 
 // 自定义 128-bit 服务/特征（spec §4.4）
@@ -99,3 +112,4 @@ void BleTransport::notifyAck(uint32_t frame_id) {
     txChr->setValue((uint8_t*)b, n);
     txChr->notify();
 }
+#endif

@@ -132,7 +132,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     func menuNeedsUpdate(_ menu:NSMenu){
         menu.removeAllItems()
-        menu.addItem(NSMenuItem(title:"OrbitPal   1.0 RC5",action:nil,keyEquivalent:""))
+        menu.addItem(NSMenuItem(title:"OrbitPal   1.0 RC5.1",action:nil,keyEquivalent:""))
         menu.addItem(status)
         if let device=device {menu.addItem(NSMenuItem(title:device,action:nil,keyEquivalent:""))}
         add(tr("Settings…","设置…"),#selector(preferences))
@@ -248,7 +248,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     func applicationWillTerminate(_ notification:Notification){stop()}
 }
 if CommandLine.arguments.contains("--self-test"){
-    precondition(deviceInfo("Device info 99 1.0-RC5")=="USB   ·   99%   ·   1.0-RC5")
+    precondition(deviceInfo("Device info 99 1.0-RC5.1")=="USB   ·   99%   ·   1.0-RC5.1")
     precondition(deviceInfo("Device info 201 unknown")==nil)
     precondition(arguments("codex",false,true).contains("--anonymous"))
     precondition(arguments("qoder",true,false)==["qoder","--status","--clipboard-only"])

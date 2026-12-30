@@ -19,10 +19,43 @@ def test_concurrent(tmp_path,monkeypatch):
         emit('A','UserPromptSubmit');emit('B','PreToolUse')
         assert q.sample(h)==dict(state='running',active=2)
         emit('A','PermissionRequest');assert q.sample(h)==dict(state='awaiting',active=1)
-        emit('B','Stop');assert h.snapshot()==('awaiting',0)
-        emit('A','StopFailure');assert h.snapshot()==('error',0)
-        emit('A','SessionEnd');assert h.snapshot()==('idle',0)
+        send(dict(hook_event_name='QueryEnd',session_id='B',reason='end_turn'),s.server_port);assert h.snapshot()==('awaiting',0)
+        send(dict(hook_event_name='QueryEnd',session_id='A',reason='error'),s.server_port);assert h.snapshot()==('error',0)
+        send(dict(hook_event_name='QueryEnd',session_id='A',reason='abort'),s.server_port);assert h.snapshot()==('idle',0)
         emit('C','UserPromptSubmit')
         monkeypatch.setattr(time,'monotonic',lambda:1e15)
         assert h.snapshot()==('idle',0)
     finally:s.shutdown();s.server_close()
+
+def test_desktop_0612_outcomes(monkeypatch,tmp_path):
+    monkeypatch.setattr(q,'DB_PATH',tmp_path/'missing')
+    h=HooksState()
+    srv=start_hooks_server(h,0)
+    tracker=q.DesktopTasks(h)
+    def emit(name,turn,reason=None):
+        send(dict(hook_event_name=name,session_id='sample',request_set_id=turn,reason=reason),srv.server_port)
+        return tracker.snapshot()['tasks'][0][1]
+    try:
+        assert emit('UserPromptSubmit','first')=='R'
+        assert emit('Elicitation','first')=='W'
+        assert emit('ElicitationResult','first')=='R'
+        assert emit('PostToolUseFailure','first')=='R'
+        assert emit('Stop','first')=='R'
+        assert emit('QueryEnd','first','end_turn')=='D'
+        assert emit('UserPromptSubmit','second')=='R'
+        assert emit('QueryEnd','first','end_turn')=='R'
+        assert emit('QueryEnd','second','abort')=='C'
+        assert emit('UserPromptSubmit','third')=='R'
+        assert emit('QueryEnd','third','error')=='F'
+        assert h.summary()[2]==1
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+def test_only_normalized_fields():
+    event=dict(hook_event_name='QueryEnd',session_id='private',request_set_id='secret',
+               reason='abort',tool_input='secret',prompt='secret')
+    data=normalize(event)
+    assert set(data)=={'state','slot','turn'} and data['state']=='cancelled'
+    assert 'private' not in str(data) and 'secret' not in str(data)
+    assert normalize(dict(event,reason='unknown')) is None

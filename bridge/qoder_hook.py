@@ -1,18 +1,26 @@
 """Qoder command hook: no stdout, no permission decisions, no transcript or prompt forwarding."""
 import sys,json,http.client,hashlib,shlex
 from pathlib import Path
+# Desktop 0.6.12 emits Stop before QueryEnd and skips Stop on abort.
+# Individual tool failures may be retried by the agent.
 EVENTS={'UserPromptSubmit':'running','PreToolUse':'running','PostToolUse':'running',
-        'PermissionRequest':'awaiting','PermissionDenied':'error','PostToolUseFailure':'error','Stop':'idle','StopFailure':'error','SessionEnd':'idle'}
-
+        'PermissionRequest':'awaiting','Elicitation':'awaiting','ElicitationResult':'running',
+        'PermissionDenied':'running','PostToolUseFailure':'running','QueryEnd':None}
+OUTCOMES={'end_turn':'idle','abort':'cancelled','error':'error',
+          'max_turns':'error','repeated_tool_call_denied':'error'}
 def slot_id(sid):
     return hashlib.sha256(sid.encode()).hexdigest()[:16]
 
 def normalize(event):
-    state=EVENTS.get(event.get('hook_event_name'))
+    name=event.get('hook_event_name')
+    state=OUTCOMES.get(event.get('reason')) if name=='QueryEnd' else EVENTS.get(name)
     sid=event.get('session_id')
     if not state or not isinstance(sid,str) or not sid:return None
     data={'state':state,'slot':slot_id(sid)}
-    if event['hook_event_name']=='Stop':
+    request=event.get('request_set_id')
+    if name in ('UserPromptSubmit','QueryEnd') and isinstance(request,str) and request:
+        data['turn']=slot_id(request)
+    if name=='QueryEnd' and state=='idle':
         data['completed']=True
     return data
 
@@ -27,7 +35,7 @@ def send(event,port=18788):
 
 def config():
     cmd=shlex.join([sys.executable,str(Path(__file__).resolve())])
-    return {'hooks':{e:[{'hooks':[{'type':'command','command':cmd}]}] for e in EVENTS}}
+    return {'hooks':{e:[{'hooks':[{'type':'command','command':cmd,'timeout':3}]}] for e in EVENTS}}
 
 if __name__=='__main__':
     if sys.argv[1:]==['--config']:

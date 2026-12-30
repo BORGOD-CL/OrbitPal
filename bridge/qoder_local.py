@@ -87,7 +87,7 @@ class DesktopTasks:
                 seen.pop(key,None)
                 self.rows.pop(key,None)
                 continue
-            seen[key]=({'idle':'D','error':'F','awaiting':'W','running':'R'}[state],now)
+            seen[key]=({'idle':'D','cancelled':'C','error':'F','awaiting':'W','running':'R'}[state],now)
         for key,(code,ts) in seen.items():
             prev=self.rows.get(key)
             if prev is None:
@@ -99,7 +99,7 @@ class DesktopTasks:
                 end=now
             elif old in 'RW':end=now
             self.rows[key]=(number,code,start,end)
-        self.rows={k:v for k,v in self.rows.items() if k in seen or (v[1] in 'DF' and now-v[3]<86400)}
+        self.rows={k:v for k,v in self.rows.items() if k in seen or (v[1] in 'DFC' and now-v[3]<86400)}
         self.names={k:v for k,v in self.names.items() if k in self.rows}
         titles={v[0]:self.names.get(k,'') for k,v in self.rows.items()}
         items=sorted(self.rows.values(),key=lambda r:({'W':0,'R':1}.get(r[1],2),-r[3],r[0]))[:8]

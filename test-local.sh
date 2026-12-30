@@ -4,6 +4,8 @@ cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 (cd firmware
+ clang++ -std=c++17 test_ble_off.cpp src/ble_transport.cpp -o "$tmp/ble_off"
+ "$tmp/ble_off"
  clang++ -std=c++17 test_preferences.cpp src/settings_store.cpp -o "$tmp/prefs"
  "$tmp/prefs"
  clang++ -std=c++17 test_holiday.cpp -o "$tmp/cn"
