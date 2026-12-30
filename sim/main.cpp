@@ -237,7 +237,11 @@ int main(int argc, char** argv) {
             shoot(prefix,"draft");lv_obj_add_flag(panel.panel,LV_OBJ_FLAG_HIDDEN);
             simNow=1798444800;
             calendarWeather("Demo,20815,0,3,12,2,4,10,61,6,11,3,2,8,0,1,9,71,-3,1,45,0,4");
+            simNow=0;dialTick();refresh(12);shoot(prefix,"cold");
             swipe(-1,1);swipe(-1,3);
+            newyearTick();refresh(22);shoot(prefix,"cold_cache");
+            calendarTap(325);refresh(4);shoot(prefix,"cold_second");
+            simNow=1798444800;dialTick();newyearTick();
             for(int i=0;i<7;i++){
                 char key[24];snprintf(key,sizeof key,"week%d",i);refresh(4);shoot(prefix,key);
                 calendarTap(325);

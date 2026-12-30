@@ -1,4 +1,5 @@
 """Local USB watch bridge. Raw audio exists only in memory and is not logged."""
+from draft_text import clean_draft
 import argparse,base64,datetime,json,os,subprocess,sys,time
 from pathlib import Path
 from serial.tools.list_ports import comports
@@ -199,6 +200,12 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                         week=None
                         next_push=0
                     elif 'wx7' in msg and (' wx='+msg['wx7'].split(',')[1]+' ').encode() in line:week=msg['wx7']
+                    if BUNDLED:
+                        parts=dict(part.split(b"=",1) for part in line.split() if b"=" in part)
+                        bat=parts.get(b"bat",b"-1")
+                        fw=parts.get(b"fw",b"unknown")
+                        if bat.lstrip(b"-").isdigit() and len(bat)<=4 and len(fw)<=16:
+                            print("Device info",bat.decode("ascii","ignore"),fw.decode("ascii","ignore"),flush=True)
                     if not received_status and b' before=' in line:
                         received_status=True
                         import re
@@ -251,7 +258,7 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                         if pcm is None:pending="ready";continue
                         pending="engine"
                         print('Voice transcribing',flush=True)
-                        text=speech.transcribe(pcm)
+                        text=clean_draft(speech.transcribe(pcm))
                         if text:
                             reply,_=target.communicate(text+'\n',timeout=5)
                             target=None

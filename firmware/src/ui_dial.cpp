@@ -1,5 +1,6 @@
 #include "ui_newyear.h"
 #include "clock_guard.h"
+#include "ui_settings.h"
 #include <lvgl.h>
 #include <time.h>
 #include <cstdio>
@@ -288,6 +289,10 @@ void dialInit(){
     },LV_EVENT_SHORT_CLICKED,nullptr);
     digits=label(face,&font_clock_80,5);
     calendar=label(face,&lv_font_montserrat_16,61,muted);
+    lv_obj_set_ext_click_area(digits,8);
+    lv_obj_add_event_cb(digits,[](lv_event_t*){
+        if(time(nullptr)<1704067200 && !dialPage())settingsEditClock();
+    },LV_EVENT_SHORT_CLICKED,nullptr);
     stateLine=label(face,&lv_font_montserrat_24,109);
     detail=label(face,&lv_font_montserrat_16,151,muted);
     lv_obj_set_ext_click_area(detail,10);
@@ -388,11 +393,16 @@ void dialTick(){
     if(canUndo&&!dialUndoActive()){canUndo=false;render();}
     time_t now=time(nullptr);struct tm t;localtime_r(&now,&t);char b[48];
     static bool clockUnknown=false;
-    if(clockUnknown!=(t.tm_year<120)){
-        clockUnknown=t.tm_year<120;
-        lv_obj_set_style_text_font(digits,clockUnknown?&lv_font_montserrat_48:&font_clock_80,0);
+    if(clockUnknown!=(now<1704067200)){
+        clockUnknown=now<1704067200;
+        lv_obj_set_style_text_color(digits,lv_color_hex(clockUnknown?0xffcf70:0xffffff),0);
+        if(clockUnknown)lv_obj_add_flag(digits,LV_OBJ_FLAG_CLICKABLE);
+        else lv_obj_remove_flag(digits,LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_text_font(digits,clockUnknown?&font_cjk_24:&font_clock_80,0);
     }
-    if(t.tm_year<120){put(digits,"--:--");time_t last=savedClock();
+    if(clockUnknown){
+        put(digits,trWatch("Tap to set time","点按设置时间"));
+        time_t last=savedClock();
         if(last){struct tm old;localtime_r(&last,&old);strftime(b,sizeof b,trWatch("Saved %m/%d  %H:%M","上次记录 %m/%d  %H:%M"),&old);put(calendar,b);}
         else put(calendar,trWatch("SYNC TIME","等待校时"));return;}
     strftime(b,sizeof b,"%H:%M",&t);put(digits,b);

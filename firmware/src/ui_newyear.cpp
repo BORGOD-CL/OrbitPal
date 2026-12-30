@@ -145,6 +145,7 @@ static char saved[160]{};
 static bool persisted=false;
 int calendarSavedDay(){return persisted&&matchesCity(week.city)?week.first:0;}
 static int offset=0, dayIndex=-1;
+static bool datedCache=false;
 static lv_obj_t *normal,*head,*hint,*weather,*rangeLab,*stamp,*band,*brand,*edge;
 static bool pending=false, moved=false;
 static uint32_t firstTap=0;
@@ -210,6 +211,9 @@ void calendarTap(int y){
         pending=false;
         if(dayIndex>=0){offset=(offset+1)%(7-dayIndex);newyearTick();}
         return;
+    }
+    if(time(nullptr)<1704067200){
+        newyearExitToDial();dialHome();settingsEditClock();return;
     }
     if(pending&&lv_tick_get()-firstTap<=380){startCrossing();return;}
     pending=true;firstTap=lv_tick_get();
@@ -305,14 +309,14 @@ static const char* sky(int id){
 }
 void newyearTick(){
     time_t now=time(nullptr);struct tm t;localtime_r(&now,&t);
-    bool known=t.tm_year>=120;
+    bool known=now>=1704067200;
     int year=t.tm_year+1900;
     long left=(long)(newyearTargetEpoch()-now);
     bool counter=known&&left>0&&settingsGet().newyear;
     char buf[96];
     if(!known){
         lv_label_set_text(head,"BSI");lv_label_set_text(dLabel,trWatch("Sync clock","等待校时"));
-        lv_label_set_text(cdLabel,"--:--");lv_label_set_text(hint,trWatch("Connect Mac","连接电脑"));
+        lv_label_set_text(cdLabel,"--:--");lv_label_set_text(hint,trWatch("Tap to set time or connect Mac","点按校时或连接电脑"));
     }else if(counter){
         lv_label_set_text(head,trWatch("NEW YEAR   /   2027","2027 新年倒计时"));
         snprintf(buf,sizeof buf,trWatch("%ld days","还剩 %ld 天"),left/86400);if(left/86400==1&&!settingsGet().chinese)strcpy(buf,"1 day");lv_label_set_text(dLabel,buf);
@@ -359,7 +363,10 @@ void newyearTick(){
         lv_label_set_text(rangeLab,trWatch("Awaiting forecast","等待天气更新"));
         lv_label_set_text(stamp,trWatch("Sync with Mac","连接电脑同步"));return;
     }
-    int idx=known?week.index(now):-1;
+    // Undated boot: show the saved range by absolute date, never as today's weather.
+    bool archive=!known && week.first>0;
+    if(archive!=datedCache){datedCache=archive;offset=0;}
+    int idx=known?week.index(now):(archive?0:-1);
     if(idx!=dayIndex){offset=0;dayIndex=idx;}
     if(idx<0){
         lv_label_set_text(weather,trWatch("Weather","天气"));
@@ -369,7 +376,11 @@ void newyearTick(){
     int j=idx+offset;
     auto d=week.days[j];time_t date=(time_t)(week.first+j)*86400;struct tm dt;localtime_r(&date,&dt);
     const char* city=!strcmp(week.city,"Beijing")?trWatch("Beijing","北京"):!strcmp(week.city,"Hangzhou")?trWatch("Hangzhou","杭州"):week.city;
-    snprintf(buf,sizeof buf,"%s   %02d/%02d",city,dt.tm_mon+1,dt.tm_mday);lv_label_set_text(weather,buf);
+    if(archive)snprintf(buf,sizeof buf,"%s  %04d/%02d/%02d",city,dt.tm_year+1900,dt.tm_mon+1,dt.tm_mday);
+    else snprintf(buf,sizeof buf,"%s   %02d/%02d",city,dt.tm_mon+1,dt.tm_mday);
+    lv_label_set_text(weather,buf);
     snprintf(buf,sizeof buf,"%s    %d ~ %d °C",sky(d.code),d.lo,d.hi);lv_label_set_text(rangeLab,buf);
-    snprintf(buf,sizeof buf,trWatch("Saved   %d / %d    >","已缓存   %d / %d    >"),offset+1,7-idx);lv_label_set_text(stamp,buf);
+    if(archive)snprintf(buf,sizeof buf,trWatch("Cache only · %d / 7  >","仅缓存 · 待校时  %d / 7  >"),offset+1);
+    else snprintf(buf,sizeof buf,trWatch("Saved   %d / %d    >","已缓存   %d / %d    >"),offset+1,7-idx);
+    lv_label_set_text(stamp,buf);
 }

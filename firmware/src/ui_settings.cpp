@@ -429,7 +429,7 @@ void settingsRefreshValues() {
     lv_label_set_text(offVal,s.standby_anim?b:"--");
     lv_label_set_text(skinVal, themeGet(themeCurrent())->name);
     const Meta& m = metaGet();
-    lv_label_set_text(fwVal, WATCH_NAME " 1.0 RC2");SoundPage::refreshSummary();
+    lv_label_set_text(fwVal, WATCH_NAME " 1.0 RC3");SoundPage::refreshSummary();
 #ifdef ARDUINO
     int pct=powerBattPercent();
     if(pct>=0)lv_label_set_text_fmt(batVal,"%d%%  %dmV",pct,(int)powerBattVoltageMv());

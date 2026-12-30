@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import ServiceManagement
 
 let defaults=UserDefaults.standard
@@ -51,11 +52,41 @@ func title(_ state:String)->String {
     default:return tr("Connecting…","连接中…")
     }
 }
+func deviceInfo(_ line:String)->String? {
+    let fields=line.split(separator:" ")
+    guard fields.count==4,fields[0]=="Device",fields[1]=="info",let bat=Int(fields[2]),
+          (-1...100).contains(bat),fields[3].count<=16 else{return nil}
+    let power=bat<0 ? "–" : String(bat)+"%"
+    let firmware=fields[3]=="unknown" ? tr("Unknown firmware","固件版本未知") : String(fields[3])
+    return "USB   ·   "+power+"   ·   "+firmware
+}
+func orbitIcon(_ state:String)->NSImage {
+    let color:NSColor
+    switch state {
+    case "online","draft","copied":color = .systemGreen
+    case "mismatch","failed","exit":color = .systemRed
+    case "recording","transcribing":color = .systemBlue
+    case "stopped","missing":color = .secondaryLabelColor
+    default:color = .systemOrange
+    }
+    let icon=NSImage(size:NSSize(width:21,height:20),flipped:false){ _ in
+        NSColor.labelColor.setStroke()
+        let ring=NSBezierPath(ovalIn:NSRect(x:3,y:2.5,width:15,height:15))
+        ring.lineWidth=1.4;ring.stroke()
+        color.setFill()
+        NSBezierPath(ovalIn:NSRect(x:7,y:6.5,width:7,height:7)).fill()
+        NSBezierPath(ovalIn:NSRect(x:14,y:13.5,width:4,height:4)).fill()
+        return true
+    }
+    icon.accessibilityDescription="OrbitPal"
+    return icon
+}
 final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     let item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
     let menu=NSMenu()
     let status=NSMenuItem(title:"",action:nil,keyEquivalent:"")
     var platform=defaults.string(forKey:"profile")=="qoder" ? "qoder":"codex"
+    var device:String?
     var job:Process?
     var state="starting"
     var generation=0
@@ -72,8 +103,8 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
         state=value
         let name=platform=="qoder" ? "Qoder Desktop":"Codex"
         status.title=name+"   ·   "+title(value)
-        let symbol=["online","draft","copied"].contains(value) ? "circle.hexagongrid.fill":value=="recording" ? "waveform":"circle.dotted"
-        item.button?.image=NSImage(systemSymbolName:symbol,accessibilityDescription:"OrbitPal")
+        if ["missing","multiple","mismatch","busy","stopped","starting","exit"].contains(value){device=nil}
+        item.button?.image=orbitIcon(value)
         item.button?.toolTip="OrbitPal  ·  "+status.title
     }
     func add(_ title:String,_ action:Selector,_ checked:Bool=false){
@@ -82,8 +113,14 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     func menuNeedsUpdate(_ menu:NSMenu){
         menu.removeAllItems()
-        menu.addItem(NSMenuItem(title:"OrbitPal   1.0 RC2",action:nil,keyEquivalent:""))
-        menu.addItem(status);menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title:"OrbitPal   1.0 RC3",action:nil,keyEquivalent:""))
+        menu.addItem(status)
+        if let device=device {menu.addItem(NSMenuItem(title:device,action:nil,keyEquivalent:""))}
+        if !clipboard && !AXIsProcessTrusted(){
+            add(tr("Allow automatic paste…","授权自动填入…"),#selector(accessibilityHelp))
+        }
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title:tr("Match the installed firmware","平台须与设备固件一致"),action:nil,keyEquivalent:""))
         add("Codex",#selector(selectCodex),platform=="codex")
         add("Qoder Desktop",#selector(selectQoder),platform=="qoder")
         menu.addItem(.separator())
@@ -101,6 +138,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
         partial += String(decoding:data,as:UTF8.self)
         while let i=partial.firstIndex(of:"\n"){
             let line=String(partial[..<i]);partial.removeSubrange(...i)
+            if let info=deviceInfo(line){device=info;continue}
             if let value=event(line), !(value=="busy" && state=="mismatch"){
                 if value=="online" && line.hasPrefix("watch connected") &&
                     ["recording","transcribing","draft","copied","failed"].contains(state){continue}
@@ -161,6 +199,19 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
         clipboard.toggle();defaults.set(clipboard,forKey:"clipboardOnly")
         if job != nil{restart()}
     }
+    @objc func accessibilityHelp(){
+        let alert=NSAlert()
+        alert.messageText=tr("Allow automatic paste","允许 OrbitPal 自动填入")
+        alert.informativeText=tr("Enable OrbitPal in Privacy & Security → Accessibility, then restart the bridge. You can keep using Clipboard only without granting access.","在「隐私与安全性 → 辅助功能」中启用 OrbitPal，然后重启桥接。若没有找到应用，请用 + 添加当前 OrbitPal.app。仅复制模式无需授权。")
+        alert.addButton(withTitle:tr("Open Settings","打开系统设置"))
+        alert.addButton(withTitle:tr("Later","稍后"))
+        if alert.runModal() == .alertFirstButtonReturn {
+            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+            if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"){
+                NSWorkspace.shared.open(url)
+            }
+        }
+    }
     @objc func openConfig(){NSWorkspace.shared.open(config)}
     @objc func auto(){
         let service=SMAppService.mainApp
@@ -174,6 +225,8 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     func applicationWillTerminate(_ notification:Notification){stop()}
 }
 if CommandLine.arguments.contains("--self-test"){
+    precondition(deviceInfo("Device info 99 1.0-RC3")=="USB   ·   99%   ·   1.0-RC3")
+    precondition(deviceInfo("Device info 201 unknown")==nil)
     precondition(arguments("codex",false,true).contains("--anonymous"))
     precondition(arguments("qoder",true,false)==["qoder","--status","--clipboard-only"])
     precondition(event("Voice status inserted")=="draft")
