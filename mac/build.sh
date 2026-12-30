@@ -15,6 +15,8 @@ engine="$base/Resources/Engine"
 swiftc -O bridge/VoiceDraft.swift -o "$engine/VoiceDraft"
 swiftc -O -parse-as-library bridge/LocalSpeech.swift -o "$engine/LocalSpeech"
 "$engine/Engine" --doctor
+"$engine/VoiceDraft" --test-selection qoder
+"$engine/VoiceDraft" --test-selection codex
 cp -R mac/Avatars "$base/Resources/"
 cp mac/OrbitPal.swift "$stage/main.swift"
 swiftc -O "$stage/main.swift" mac/Preferences.swift mac/Cities.swift -o "$base/MacOS/OrbitPal"

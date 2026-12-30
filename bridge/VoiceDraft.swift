@@ -56,6 +56,19 @@ func editor() -> AXUIElement? {
 }
 // Clipboard-only mode never queries a focused editor or writes to an app.
 let clipboardOnly = ProcessInfo.processInfo.environment["ORBITPAL_CLIPBOARD_ONLY"] == "1"
+if CommandLine.arguments.contains("--test-selection"){
+    let ghost=CFRange(location:1,length:0)
+    let result=expectedDraft("",ghost,"草稿")
+    if bundle=="com.qoder.app"{precondition(result=="草稿")}else{precondition(result==nil)}
+    precondition(expectedDraft("",CFRange(location:2,length:0),"x")==nil)
+    precondition(expectedDraft("",CFRange(location:1,length:1),"x")==nil)
+    precondition(expectedDraft("a",CFRange(location:2,length:0),"x")==nil)
+    precondition(expectedDraft("a",ghost,"x")=="ax")
+    precondition(expectedDraft("\n",ghost,"x")=="\nx")
+    precondition(expectedDraft("🐥",CFRange(location:0,length:2),"x")=="x")
+    print("Selection checks OK",bundle)
+    exit(0)
+}
 if !clipboardOnly{prepareQoderEditor()}
 let target=clipboardOnly ? nil : editor()
 import CoreAudio
@@ -136,6 +149,9 @@ func copyDraft(_ text:String, to board:NSPasteboard) -> Int? {
     return board.changeCount
 }
 func expectedDraft(_ original:String, _ selection:CFRange, _ text:String) -> String? {
+    // Qoder 0.6.12 can expose an empty contenteditable with AX range (1,0)
+    // after deletion. Only adjust the prediction, never the actual selection.
+    if bundle=="com.qoder.app",original.isEmpty,selection.location==1,selection.length==0{return text}
     let s=original as NSString
     guard selection.location>=0,selection.length>=0,selection.location<=s.length,
           selection.length<=s.length-selection.location else{return nil}
