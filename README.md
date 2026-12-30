@@ -24,7 +24,7 @@ A tiny AMOLED desk companion for Codex & Qoder.
 项目基于微雪 **ESP32-S3-Touch-AMOLED-1.75C**。同一套界面生成两款独立固件，分别适配 Codex 和 Qoder。当前主机端以 macOS 为主。下图均来自 LVGL 模拟器，使用示例任务、天气和昵称。
 
 <a id="experience"></a>
-**[1.0 RC1 · 安装、验收与回退](docs/RC1.md)**　Codex 与 Qoder Desktop 各用一套固件，共用 Mac 菜单栏应用。
+**[第一次使用](docs/FIELD.md) · [1.0 RC2 安装与验收](docs/RC2.md)**　Codex 与 Qoder Desktop 各用一套固件，共用 Mac 菜单栏应用。
 
 | 按住 BOOT · 录音 | 松手 · 本地转写 | 核对草稿 | Qoder Desktop |
 |:---:|:---:|:---:|:---:|
@@ -37,7 +37,7 @@ A tiny AMOLED desk companion for Codex & Qoder.
 | ![今天完成多少](docs/zh_today.png) | ![现在几点](docs/home.png) | ![几个任务在执行](docs/en_tasks.png) | ![天气与节日](docs/zh_week0.png) |
 | 今天完成多少 | 现在什么状态 | 还有几个在跑 | 离下个节日多久 |
 
-左右滑动在四页间循环。主页上滑看消息，下滑进设置。设置列表到底后再上滑返回。默认英文，支持中文。
+左右滑动在四页间循环。主页上滑看消息，下滑进设置。轻点设置页底部按钮或从底部上滑返回。默认英文，支持中文。
 
 **角色跟着你选的主页走。** 新设备默认 Q 达鸭，长按主页选择其他 Agent。切换信息页会保留角色，下次启动沿用已保存的选择。
 
@@ -61,7 +61,7 @@ A tiny AMOLED desk companion for Codex & Qoder.
 
 <br clear="all">
 
-### Codex 任务中心
+### 双平台任务中心
 
 <p align="center">
 <img src="docs/zh_tasks.png" width="31%" alt="并行任务与各自用时">
@@ -71,7 +71,7 @@ A tiny AMOLED desk companion for Codex & Qoder.
 
 主页左滑，一屏查看三个会话。轻点任务卡，回到主页就能看到关注的会话和计时。点 More 循环翻页，主页上滑查看最近四条更新。示例图里的短名称来自模拟数据。默认只显示本机分配的会话编号。[设置本地短名称和理解计时](docs/ENGINEERING.md#tasks)
 
-### Codex 桌面模式
+### 桌面模式与声音
 
 <p align="center">
 <img src="docs/zh_settings.png" width="31%" alt="独立的 USB 与电池常亮开关">
@@ -133,7 +133,7 @@ bash scripts/test_sim.sh
 ```bash
 pio run -d firmware -e watch -e codex
 # 设备已经运行对应固件时，二选一启动
-bash bridge/start-mac.sh codex
+bash bridge/start-mac.sh codex --codex-hooks
 # bash bridge/start-mac.sh qoder
 ```
 
@@ -148,7 +148,7 @@ bash bridge/start-mac.sh codex
 - **想调试音频**　[开发手册](docs/ENGINEERING.md)记录了 ES7210 每 16 帧丢 14 帧的排查过程，以及为何应先回听原始录音。
 - **想跟踪进度**　[版本记录](CHANGELOG.md) · [协作规范](CONTRIBUTING.md) · [问题反馈](https://github.com/BORGOD-CL/OrbitPal/issues)
 
-本轮仅验收 Codex。该版本模拟器通过 48 次滑动回归，桥接测试通过 62 项。详见[听写与提示音](docs/ENGINEERING.md#desktop)。模拟结果不能推算实际续航。
+两个版本分别通过 48 次模拟滑动回归。语音音质和真实客户端会话仍需实机验收。详见[听写与提示音](docs/ENGINEERING.md#desktop)。模拟结果不能推算实际续航。
 
 ---
 

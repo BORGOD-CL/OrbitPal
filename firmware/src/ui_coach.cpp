@@ -1,5 +1,5 @@
 #include "watch_i18n.h"
-// 手势教练页：圆屏无物理键，手势是唯一通道，不可发现=死路（项目 真机卡死教训）
+// 手势查看：圆屏无物理键，手势是唯一通道，不可发现=死路（项目 真机卡死教训）
 #include <lvgl.h>
 #ifdef ARDUINO
 #include <Preferences.h>
@@ -76,7 +76,7 @@ void coachInit() {
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 40);
 
     auto hint=lv_label_create(scr);WatchText::bind(hint, "今日  /  主页  /  任务  /  日历");lv_obj_set_style_text_font(hint,&font_cjk_16,0);lv_obj_set_style_text_color(hint,lv_color_hex(0xffda76),0);lv_obj_align(hint,LV_ALIGN_TOP_MID,0,83);
-    const char* texts[] = {"下滑或三击 = 设置", "长按 1 秒 = 主题墙", "按住 BOOT 说话", "BOOT 主页 · PWR 息屏"};
+    const char* texts[] = {"上滑消息 下滑设置", "长按 1 秒 = 主题墙", "按住 BOOT 说话", "BOOT 主页 · PWR 息屏"};
     for (int i = 0; i < 4; i++) {
         int y = 118 + i * 70;
         lv_obj_t* icon = lv_obj_create(scr);

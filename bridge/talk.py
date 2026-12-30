@@ -32,6 +32,7 @@ class Speech:
         v=np.pad(v,(3200,8000))
         print("Audio seconds",round(seconds,2),flush=True)
         first=""
+        r=None
         self.reason='empty'
         if self.native.is_file():
             try:
@@ -44,6 +45,11 @@ class Speech:
                     first=text
                     self.reason='short'
             except (OSError,subprocess.TimeoutExpired,UnicodeError):pass
+        if BUNDLED:
+            # This app deliberately excludes Whisper. Preserve the actual failure.
+            if not first and (r is None or r.returncode):
+                self.reason='engine'
+            return ''
         if self.model is None:
             if not BUNDLED and os.getenv('WATCH_INSTALL_FALLBACK')=='1':
                 import importlib.util,shutil
@@ -231,13 +237,16 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                     print('Native device',line.decode('ascii'),flush=True)
                 elif in_native:
                     continue
-                elif line==b'PTT_CANCEL':close_target()
+                elif line==b'PTT_CANCEL':
+                    close_target()
+                    print('Voice cancelled',flush=True)
                 elif record and line.startswith((b'PTT ',b'@',b'PTT_END')):
                     try:
                         pending="packet"
                         pcm=record.feed(line)
                         if pcm is None:pending="ready";continue
                         pending="engine"
+                        print('Voice transcribing',flush=True)
                         text=speech.transcribe(pcm)
                         if text:
                             reply,_=target.communicate(text+'\n',timeout=5)
@@ -262,14 +271,14 @@ def main():
                     help='Copy local dictation without inserting it into an editor')
     ap.add_argument('--status',action='store_true',help='Log only aggregate task state transitions')
     ap.add_argument('--chime',action=argparse.BooleanOptionalAction,default=None,
-                    help='Request task cues. On by default for Codex. Device preferences take precedence.')
+                    help='Request task cues. On by default for both profiles. Device preferences take precedence.')
     ap.add_argument('--codex-hooks',action='store_true',help='Receive optional local permission events')
-    ap.add_argument('--native-dictation',action='store_true',help='Opt in to Codex dictation via enabled Accessibility controls')
+    ap.add_argument('--native-dictation',action='store_true',help=argparse.SUPPRESS)
     ap.add_argument('--aliases',type=Path,help='Local JSON mapping of Codex session IDs to short display labels')
     args=ap.parse_args()
     if args.chime is None:args.chime=True
-    if args.native_dictation and (args.platform!='codex' or args.clipboard_only):
-        ap.error('Native dictation requires Codex without --clipboard-only')
+    if args.native_dictation:
+        ap.error('USB microphone is unavailable in this build. Omit --native-dictation for local transcription.')
     if args.clipboard_only:
         os.environ['ORBITPAL_CLIPBOARD_ONLY']='1'
     if not (HERE/'VoiceDraft').is_file():sys.exit('Compile VoiceDraft.swift first')

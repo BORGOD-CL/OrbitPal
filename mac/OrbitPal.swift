@@ -20,7 +20,10 @@ func event(_ line:String)->String? {
     if line.hasPrefix("watch connected ") || line.hasPrefix("On reconnect ") {return "online"}
     if line.hasPrefix("Device missing"){return "missing"}
     if line.hasPrefix("Multiple devices"){return "multiple"}
-    if line.hasPrefix("Profile mismatch") || line.hasPrefix("Device timeout"){return "mismatch"}
+    if line.hasPrefix("Device timeout"){return "busy"}
+    if line.hasPrefix("Voice cancelled"){return "online"}
+    if line.hasPrefix("Voice transcribing"){return "transcribing"}
+    if line.hasPrefix("Profile mismatch"){return "mismatch"}
     if line.hasPrefix("Bridge unavailable"){return "busy"}
     if line.hasPrefix("Voice route "){return "recording"}
     if line.hasPrefix("Voice status "){
@@ -37,6 +40,7 @@ func title(_ state:String)->String {
     case "multiple":return tr("Connect just one board","请只连接一块开发板")
     case "mismatch":return tr("Check firmware selection","请核对固件版本")
     case "busy":return tr("USB unavailable · retrying","串口不可用，正在重连")
+    case "transcribing":return tr("Transcribing…","正在转写…")
     case "recording":return tr("Voice input","语音输入中")
     case "draft":return tr("Draft ready","已填入草稿")
     case "copied":return tr("Copied · paste on Mac","已复制，请在 Mac 粘贴")
@@ -53,6 +57,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     var platform=defaults.string(forKey:"profile")=="qoder" ? "qoder":"codex"
     var job:Process?
     var state="starting"
+    var generation=0
     var partial=""
     var clipboard=defaults.bool(forKey:"clipboardOnly")
     func applicationDidFinishLaunching(_ notification:Notification){
@@ -61,6 +66,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
         start()
     }
     func setState(_ value:String){
+        generation += 1
         state=value
         let name=platform=="qoder" ? "Qoder Desktop":"Codex"
         status.title=name+"   ·   "+title(value)
@@ -74,7 +80,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     func menuNeedsUpdate(_ menu:NSMenu){
         menu.removeAllItems()
-        menu.addItem(NSMenuItem(title:"OrbitPal   1.0 RC1",action:nil,keyEquivalent:""))
+        menu.addItem(NSMenuItem(title:"OrbitPal   1.0 RC2",action:nil,keyEquivalent:""))
         menu.addItem(status);menu.addItem(.separator())
         add("Codex",#selector(selectCodex),platform=="codex")
         add("Qoder Desktop",#selector(selectQoder),platform=="qoder")
@@ -93,10 +99,13 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
         while let i=partial.firstIndex(of:"\n"){
             let line=String(partial[..<i]);partial.removeSubrange(...i)
             if let value=event(line), !(value=="busy" && state=="mismatch"){
+                if value=="online" && line.hasPrefix("watch connected") &&
+                    ["recording","transcribing","draft","copied","failed"].contains(state){continue}
                 setState(value)
-                if ["draft","copied","failed","recording"].contains(value){
-                    DispatchQueue.main.asyncAfter(deadline:.now()+(value=="recording" ? 32:5)){ [weak self] in
-                        if self?.state==value {self?.setState("online")}
+                let stamp=generation
+                if ["draft","copied","failed","recording","transcribing"].contains(value){
+                    DispatchQueue.main.asyncAfter(deadline:.now()+(value=="recording" || value=="transcribing" ? 32:5)){ [weak self] in
+                        if self?.generation==stamp && self?.state==value {self?.setState("online")}
                     }
                 }
             }
@@ -161,6 +170,10 @@ if CommandLine.arguments.contains("--self-test"){
     precondition(arguments("codex",false,true).contains("--aliases"))
     precondition(arguments("qoder",true,true)==["qoder","--status","--clipboard-only"])
     precondition(event("Voice status inserted")=="draft")
+    precondition(event("Voice cancelled")=="online")
+    precondition(event("Voice transcribing")=="transcribing")
+    precondition(event("Device timeout")=="busy")
+    precondition(event("Profile mismatch")=="mismatch")
     precondition(event("Device missing")=="missing")
     precondition(event("watch connected codex weather saved True")=="online")
     precondition(event("Agent state=idle")==nil)

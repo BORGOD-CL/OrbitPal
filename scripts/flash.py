@@ -19,6 +19,43 @@ def devices():
             if p.vid == 0x303a and p.serial_number]
 
 
+def connect(uid):
+    # Retry enumeration only. Never retry an erase or write automatically.
+    for attempt in range(2):
+        for _ in range(120):
+            rom = next((p for p, code in devices() if code == uid and 'JTAG' in p.description), None)
+            if rom:
+                break
+            time.sleep(.1)
+        require(rom, 'Bootloader unavailable')
+        time.sleep(.8)
+        try:
+            return esptool.detect_chip(rom.device, connect_mode='no-reset', connect_attempts=4)
+        except (OSError, esptool.FatalError) as err:
+            if attempt:
+                raise SystemExit('Bootloader handshake failed before writing. Reset and retry.') from err
+            print('Retrying bootloader handshake before write…')
+            time.sleep(1)
+
+
+def wait_for_app(uid):
+    for i in range(60):
+        port = next((p for p, code in devices() if code == uid), None)
+        if port and 'JTAG' not in port.description:
+            print('Application USB port available. Confirm the profile on screen.')
+            return
+        if port and i in (4, 20, 40):
+            try:
+                with serial.Serial(port.device, 115200, timeout=.15, exclusive=True) as link:
+                    link.dtr = False
+                    link.rts = False
+                    time.sleep(.2)
+            except OSError:
+                pass
+        time.sleep(.5)
+    raise SystemExit('Flash verified, USB application port missing. Reset the board before retrying the bridge.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write', metavar='DEVICE_ID')
@@ -33,6 +70,12 @@ def main():
     image, table = data['firmware.bin'], data['partitions.bin']
     require(len(table) == 3072 and 32 < len(image) <= 0x400000 and image[0] == 233
             and image[12:14] == bytes([9, 0]), 'Invalid S3 package')
+    require(hashlib.sha256(table).hexdigest() ==
+            '23529aa66afff6875547ef565214e23727a97e92e3306be8354910ce42c7df81',
+            'Unsupported partition layout')
+    profile = data['PROFILE'].decode().split()[0]
+    marker = {'Codex': b'CodexWatch-', 'Qoder-Desktop': b'QoderWatch-'}.get(profile)
+    require(marker and marker in image, 'Package profile mismatch')
     ports = devices()
     print('Verified package', data['PROFILE'].decode().strip())
     for p, uid in ports:
@@ -44,13 +87,7 @@ def main():
     if 'JTAG' not in port.description:
         with serial.Serial(port.device, 1200, timeout=.2, exclusive=True):
             time.sleep(.1)
-    for _ in range(120):
-        rom = next((p for p, uid in devices() if uid == args.write and 'JTAG' in p.description), None)
-        if rom:
-            break
-        time.sleep(.1)
-    require(rom, 'Bootloader unavailable')
-    esp = esptool.detect_chip(rom.device, connect_mode='no-reset', connect_attempts=4)
+    esp = connect(args.write)
     try:
         require(esp.CHIP_NAME == 'ESP32-S3' and bytes(esp.read_mac()).hex().upper() == args.write,
                 'Wrong chip or identity')
@@ -70,6 +107,7 @@ def main():
             esptool.reset_chip(esp, 'hard-reset')
         finally:
             esp._port.close()
+    wait_for_app(args.write)
 
 
 if __name__ == '__main__':

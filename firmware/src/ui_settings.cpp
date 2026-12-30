@@ -1,4 +1,5 @@
 #include "watch_i18n.h"
+#include "watch_profile.h"
 #include <lvgl.h>
 #include <cstdio>
 #include <ctime>
@@ -63,7 +64,7 @@ static lv_obj_t* row(lv_obj_t* cont, const char* text, bool weak) {
     lv_obj_t* l = lv_label_create(r);
     WatchText::bind(l, text);
     lv_obj_set_style_text_font(l, &font_cjk_16, 0);
-    lv_obj_set_style_text_color(l, lv_color_hex(weak ? 0x666666 : 0xAAAAAA), 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(weak ? 0x999999 : 0xD0D4D8), 0);
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
     return r;
 }
@@ -90,9 +91,19 @@ static void switchCb(lv_event_t* e) {
     else if(field==5)s.batteryAlways=on;
     else if (field == 2) {
         s.breath = on;
-        dialRefreshState();
     }
     settingsSet(s);
+    if(field==2) dialRefreshState();
+    if(field==0) settingsRefreshValues();
+}
+
+// A tap on the label should behave like a tap on the switch.
+static void switchRow(lv_event_t* e) {
+    if(lv_tick_get()-showMs<140 || lv_event_get_target(e)!=lv_event_get_current_target(e))return;
+    auto sw=static_cast<lv_obj_t*>(lv_event_get_user_data(e));
+    if(lv_obj_has_state(sw,LV_STATE_CHECKED))lv_obj_remove_state(sw,LV_STATE_CHECKED);
+    else lv_obj_add_state(sw,LV_STATE_CHECKED);
+    lv_obj_send_event(sw,LV_EVENT_VALUE_CHANGED,nullptr);
 }
 
 static void sliderCb(lv_event_t* e) {
@@ -138,6 +149,7 @@ static void waitCb(lv_event_t*) {
 static void offCb(lv_event_t*) {
     if (lv_tick_get() - showMs < 140) return;  // 转场免疫窗
     Settings s = settingsGet();
+    if(!s.standby_anim)return;
     s.screen_off_s = s.screen_off_s == 60 ? 300 : (s.screen_off_s == 300 ? 600 : 60);
     settingsSet(s);
     settingsRefreshValues();
@@ -149,6 +161,7 @@ void settingsToggleLanguage(){
     settingsSet(s);
     WatchText::refresh();SoundPage::refreshSummary();
     lv_label_set_text(langVal,trWatch("English","中文"));
+    settingsRefreshValues();
     dialRefreshState();
     settingsSetLink(dialLinkText());
 }
@@ -243,12 +256,12 @@ void settingsInit() {
     // Keep the bottom gesture separate from the vertical settings list.
     auto back=lv_obj_create(scr);
     lv_obj_remove_style_all(back);
-    lv_obj_set_size(back,320,96);
+    lv_obj_set_size(back,320,128);
     lv_obj_align(back,LV_ALIGN_BOTTOM_MID,0,0);
     lv_obj_remove_flag(back,LV_OBJ_FLAG_SCROLLABLE);lv_obj_remove_flag(back,LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_add_flag(back,LV_OBJ_FLAG_CLICKABLE);
     auto pill=lv_label_create(back);
-    WatchText::bind(pill,"上滑返回主页");
+    WatchText::bind(pill,"点按或上滑返回主页");
     lv_obj_set_style_text_font(pill,&font_cjk_16,0);
     lv_obj_set_style_text_color(pill,lv_color_hex(0xffd675),0);
     lv_obj_set_style_bg_color(pill,lv_color_hex(0x242321),0);
@@ -256,7 +269,7 @@ void settingsInit() {
     lv_obj_set_style_radius(pill,26,0);
     lv_obj_set_style_pad_hor(pill,20,0);
     lv_obj_set_style_pad_ver(pill,12,0);
-    lv_obj_align(pill,LV_ALIGN_TOP_MID,0,9);
+    lv_obj_align(pill,LV_ALIGN_TOP_MID,0,31);
     auto grip=lv_obj_create(back);
     lv_obj_remove_style_all(grip);
     lv_obj_remove_flag(grip,LV_OBJ_FLAG_CLICKABLE);
@@ -278,16 +291,16 @@ void settingsInit() {
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 30);
 
     cont = lv_obj_create(scr);
-    lv_obj_set_size(cont, 466, 300);
-    lv_obj_align(cont, LV_ALIGN_BOTTOM_MID, 0, -96);
+    lv_obj_set_size(cont, 466, 258);
+    lv_obj_align(cont, LV_ALIGN_BOTTOM_MID, 0, -128);
     lv_obj_set_style_bg_opa(cont, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(cont, 0, 0);
     lv_obj_set_style_pad_all(cont, 12, 0);
     lv_obj_set_style_pad_row(cont, 8, 0);
     lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_START,LV_FLEX_ALIGN_CENTER,LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_bottom(cont, 42, 0);
-    lv_obj_set_style_pad_top(cont, 28, 0);
+    lv_obj_set_style_pad_bottom(cont, 6, 0);
+    lv_obj_set_style_pad_top(cont, 18, 0);
     lv_obj_set_scroll_dir(cont, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(cont, LV_SCROLLBAR_MODE_OFF);
 
@@ -304,8 +317,10 @@ void settingsInit() {
         auto line=row(cont,i?"电池常亮 >20%":"USB 常亮",false);
         auto sw=lv_switch_create(line);
         lv_obj_set_size(sw,60,34);
+        lv_obj_set_style_bg_color(sw,lv_color_hex(0x229c84),uint32_t(LV_PART_INDICATOR)|uint32_t(LV_STATE_CHECKED));
         lv_obj_align(sw,LV_ALIGN_RIGHT_MID,0,0);
         if(i?s.batteryAlways:s.usbAlways)lv_obj_add_state(sw,LV_STATE_CHECKED);
+        lv_obj_add_event_cb(line,switchRow,LV_EVENT_CLICKED,sw);
         lv_obj_add_event_cb(sw,switchCb,LV_EVENT_VALUE_CHANGED,(void*)(intptr_t)(4+i));
     }
     r = row(cont, "皮肤", false);
@@ -315,13 +330,15 @@ void settingsInit() {
 
 
 
-    const char* swNames[] = {"待机动画", "新年模式", "呼吸黄提醒", "电池省电"};
+    const char* swNames[] = {"待机动画", "新年模式", "状态动画", "电池省电"};
     for (int i = 0; i < 4; i++) {
         r = row(cont, swNames[i], false);
         lv_obj_t* sw = lv_switch_create(r);
+        lv_obj_set_style_bg_color(sw,lv_color_hex(0x229c84),uint32_t(LV_PART_INDICATOR)|uint32_t(LV_STATE_CHECKED));
         lv_obj_align(sw, LV_ALIGN_RIGHT_MID, 0, 0);
         bool on = i == 0 ? s.standby_anim : i == 1 ? s.newyear : i == 2 ? s.breath : s.eco;
         if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
+        lv_obj_add_event_cb(r,switchRow,LV_EVENT_CLICKED,sw);
         lv_obj_add_event_cb(sw, switchCb, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)i);
     }
 
@@ -343,7 +360,7 @@ void settingsInit() {
     r = row(cont, "手势速查", false);
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(r, coachCb, LV_EVENT_CLICKED, nullptr);
-    rowValue(r, "教练页");
+    rowValue(r, "查看");
 
     r = row(cont, "亮度", false);
     lv_obj_t* sl = lv_slider_create(r);
@@ -359,7 +376,7 @@ void settingsInit() {
     lv_obj_add_event_cb(r, waitCb, LV_EVENT_CLICKED, nullptr);
     waitVal = rowValue(r, "60s");
 
-    r = row(cont, "息屏超时", false);
+    r = row(cont, "待机时长", false);
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(r, offCb, LV_EVENT_CLICKED, nullptr);
     offVal = rowValue(r, "300s");
@@ -385,7 +402,7 @@ void settingsInit() {
     lv_obj_t* hint = lv_label_create(cont);
     WatchText::bind(hint, "BOOT 短按主页 · 长按说话 · PWR 取消录音");
     lv_obj_set_style_text_font(hint, &font_cjk_16, 0);
-    lv_obj_set_style_text_color(hint, lv_color_hex(0x666666), 0);
+    lv_obj_set_style_text_color(hint, lv_color_hex(0xaaaaaa), 0);
     lv_obj_set_width(hint, 310);
     lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
 
@@ -398,10 +415,10 @@ void settingsRefreshValues() {
     snprintf(b, sizeof(b), "%us", (unsigned)s.standby_wait_s);
     lv_label_set_text(waitVal, b);
     snprintf(b, sizeof(b), "%us", (unsigned)s.screen_off_s);
-    lv_label_set_text(offVal, b);
+    lv_label_set_text(offVal,s.standby_anim?b:"--");
     lv_label_set_text(skinVal, themeGet(themeCurrent())->name);
     const Meta& m = metaGet();
-    lv_label_set_text(fwVal, "0.15-dev");SoundPage::refreshSummary();
+    lv_label_set_text(fwVal, WATCH_NAME " 1.0 RC2");SoundPage::refreshSummary();
 #ifdef ARDUINO
     int pct=powerBattPercent();
     if(pct>=0)lv_label_set_text_fmt(batVal,"%d%%  %dmV",pct,(int)powerBattVoltageMv());
@@ -414,6 +431,7 @@ void settingsRefreshValues() {
 #endif
     lv_label_set_text(serialVal, m.serial);
     lv_label_set_text(ownerVal, m.owner);
+    settingsSetLink(dialLinkText());
 }
 
 void settingsSetWifiPortalCb(void (*cb)()) { wifiPortalCb = cb; }

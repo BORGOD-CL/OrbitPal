@@ -127,7 +127,7 @@ int main(int argc, char** argv) {
         for(int lang=0;lang<2;lang++){
             auto prefix=lang?"zh_":"en_";
             if(lang)settingsToggleLanguage();
-            settingsShow();refresh(30);shoot(prefix,"settings");settingsSounds();refresh(10);shoot(prefix,"sounds");settingsShow();settingsScrollTo(320);refresh(8);shoot(prefix,"power");settingsEditClock();refresh(8);shoot(prefix,"clock");settingsShow();settingsScrollTo(0);refresh(24);
+            settingsShow();refresh(30);shoot(prefix,"settings");settingsSounds();refresh(10);shoot(prefix,"sounds");settingsShow();settingsScrollTo(300);refresh(8);shoot(prefix,"power");settingsScrollTo(1080);refresh(10);shoot(prefix,"about");settingsEditClock();refresh(8);shoot(prefix,"clock");settingsShow();settingsScrollTo(0);refresh(24);
             auto pointer=lv_indev_create();
             lv_indev_set_type(pointer,LV_INDEV_TYPE_POINTER);
             static int y;
@@ -154,6 +154,10 @@ int main(int argc, char** argv) {
             click(346,244);click(346,304);
             if(settingsGet().usbAlways || !settingsGet().batteryAlways){fprintf(stderr,"Display toggles failed\n");exit(2);}
             click(346,244);click(346,304);
+            click(140,244);click(140,304);
+            if(settingsGet().usbAlways || !settingsGet().batteryAlways)exit(9);
+            click(140,244);click(140,304);
+            if(!settingsGet().usbAlways || settingsGet().batteryAlways)exit(10);
             click(233,184);refresh(12);
             click(122,109);
             if(settingsGet().volume!=0){fprintf(stderr,"Mute failed\n");exit(2);}
