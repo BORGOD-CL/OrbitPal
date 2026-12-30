@@ -204,7 +204,11 @@ void render(){
     if(unread)lv_label_set_text_fmt(badge,"+%u",unread);
     char b[72];
     snprintf(b,sizeof b,"%s  /  %s",WATCH_TITLE,watchStatus(s));put(stateLine,b);
-    if(canUndo)put(detail,trWatch("Tap to undo","单击撤销"));
+    if(canUndo)lv_obj_add_flag(detail,LV_OBJ_FLAG_CLICKABLE);
+    else lv_obj_remove_flag(detail,LV_OBJ_FLAG_CLICKABLE);
+    if(canUndo){
+        put(detail,trWatch("Tap here to undo","单击撤销"));
+    }
     else if(offline)put(detail,trWatch("Waiting for Mac","等待连接"));
     else if(toast[0] && lv_tick_get()-toastAt<5000)put(detail,toast);
     else if(focusId && tasks.index(focusId)>=0){
@@ -279,12 +283,16 @@ void dialInit(){
     lv_obj_add_flag(portrait,LV_OBJ_FLAG_CLICKABLE);lv_obj_add_flag(portrait,LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_remove_flag(portrait,LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(portrait,[](lv_event_t*){
-        if(openIdle && !dialPage() && !dialUndoActive())openIdle();
+        if(openIdle && !dialPage()){canUndo=false;render();openIdle();}
     },LV_EVENT_SHORT_CLICKED,nullptr);
     digits=label(face,&font_clock_80,5);
     calendar=label(face,&lv_font_montserrat_16,61,muted);
     stateLine=label(face,&lv_font_montserrat_24,109);
     detail=label(face,&lv_font_montserrat_16,151,muted);
+    lv_obj_set_ext_click_area(detail,10);
+    lv_obj_add_event_cb(detail,[](lv_event_t*){
+        if(!dialPage() && dialUndoActive())dialUndoApply();
+    },LV_EVENT_SHORT_CLICKED,nullptr);
     for(int i=0;i<4;i++){
         dots[i]=layer(root,6);lv_obj_align(dots[i],LV_ALIGN_CENTER,(i-1)*24-12,178);
         lv_obj_set_style_radius(dots[i],4,0);lv_obj_set_style_bg_opa(dots[i],255,0);

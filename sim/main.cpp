@@ -191,6 +191,15 @@ int main(int argc, char** argv) {
             demo.items[1].code='D';dialTasks(demo);refresh(12);shoot(prefix,"finished");
             if(!dialUnread())exit(4);
             dialMessages();refresh(12);if(dialUnread())exit(5);shoot(prefix,"inbox");dialMessages();
+            dialBindIdle(standbyShow);
+            themeWallSelect(3);refresh(4);click(233,128);
+            if(!standbyActive() || themeCurrent()!=3 || dialUndoActive())exit(11);
+            standbyHide();refresh(10);
+            themeWallSelect(0);refresh(4);click(233,233);
+            if(themeCurrent()!=0 || !dialUndoActive())exit(12);
+            click(233,384);if(themeCurrent()!=3)exit(13);
+            themeSetCurrent(0);dialApplyTheme(0);
+            puts("Quick idle and explicit undo passed");
             lv_indev_delete(tp);
             dialTasks(TaskList{},true);dialSetState(ST_RUNNING);
 

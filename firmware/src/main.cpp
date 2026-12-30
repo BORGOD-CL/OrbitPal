@@ -298,7 +298,7 @@ void loop() {
     if (pr && !prevPr) { pressStart = now; longFired = !onDial; }
     if (!pr && prevPr && onDial && !swiped && !longFired && now - pressStart < 250) {
         if(dialPage()==1)tapCount=0;
-        else if (dialUndoActive()) { dialUndoApply(); tapCount = 0; }  // 撤销窗内单击=撤销
+        else if (dialUndoActive()) tapCount=0;  // Only the undo label handles reversal.
         else {
             if (now - firstTapMs > 600) { tapCount = 1; firstTapMs = now; }
             else tapCount++;
