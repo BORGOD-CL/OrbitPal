@@ -1,4 +1,4 @@
-# OrbitPal 1.0.0 · 安装与回退
+# OrbitPal 1.1.0 · 安装与回退
 
 适用于微雪 ESP32-S3-Touch-AMOLED-1.75C、Apple Silicon Mac 和 macOS 26。项目公开供参考，使用范围见 RIGHTS.md。
 

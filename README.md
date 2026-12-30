@@ -2,7 +2,7 @@
 
 <img src="docs/orbitpal-cover.png" width="100%" alt="OrbitPal · 抬眼看进度，按住说一句。Qoder Desktop 中文主屏、Codex 英文小屏与板载录音声波">
 
-**[下载 v1.0.0](https://github.com/BORGOD-CL/OrbitPal/releases/tag/v1.0.0)　·　[安装与回退](docs/INSTALL.md)　·　[交互指南](docs/FIELD.md)　·　[设计与架构](#design)　·　[运行模拟器](#start)**
+**[下载 v1.1.0](https://github.com/BORGOD-CL/OrbitPal/releases/tag/v1.1.0)　·　[安装与回退](docs/INSTALL.md)　·　[交互指南](docs/FIELD.md)　·　[设计与架构](#design)　·　[运行模拟器](#start)**
 
 [![Tests](https://github.com/BORGOD-CL/OrbitPal/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/BORGOD-CL/OrbitPal/actions/workflows/test.yml)
 ![Hardware](https://img.shields.io/badge/ESP32--S3-466%C3%97466-72dfc0?style=flat-square)
@@ -19,8 +19,8 @@
 
 | 你手上的设备 | 第一步 |
 | --- | --- |
-| 已预装 OrbitPal | [下载 Mac 应用](https://github.com/BORGOD-CL/OrbitPal/releases/download/v1.0.0/OrbitPal-Mac-1.0.0.zip) · Apple Silicon / macOS 26 · USB 连接 |
-| 已有匹配分区和主题，想切换平台 | 选择 [Codex](https://github.com/BORGOD-CL/OrbitPal/releases/download/v1.0.0/OrbitPal-Codex-1.0.0.zip) 或 [Qoder Desktop](https://github.com/BORGOD-CL/OrbitPal/releases/download/v1.0.0/OrbitPal-Qoder-Desktop-1.0.0.zip) 应用分区升级包，按[安装手册](docs/INSTALL.md)操作 |
+| 已预装 OrbitPal | [下载 Mac 应用](https://github.com/BORGOD-CL/OrbitPal/releases/download/v1.1.0/OrbitPal-Mac-1.1.0.zip) · Apple Silicon / macOS 26 · USB 连接 |
+| 已有匹配分区和主题，想切换平台 | 选择 [Codex](https://github.com/BORGOD-CL/OrbitPal/releases/download/v1.1.0/OrbitPal-Codex-1.1.0.zip) 或 [Qoder Desktop](https://github.com/BORGOD-CL/OrbitPal/releases/download/v1.1.0/OrbitPal-Qoder-Desktop-1.1.0.zip) 应用分区升级包，按[安装手册](docs/INSTALL.md)操作 |
 | 新买的微雪 ESP32-S3-Touch-AMOLED-1.75C | 先读[硬件与分区说明](docs/BOARD.md)，升级包不能直接初始化空白板 |
 | 还没有开发板 | [在电脑上运行 LVGL 模拟器](#start)，查看两套固件的中英文界面 |
 
@@ -86,7 +86,7 @@ v1.1 支持无线状态和按住说话，蓝牙默认关闭。[首次配对与 U
 <img src="docs/zh_finished.png" width="31%" alt="主页完成提醒">
 </p>
 
-主页左滑，一屏查看三个会话。轻点任务卡，回到主页就能看到关注的会话和计时。点 More 循环翻页，主页上滑查看最近四条更新。示例图里的短名称来自模拟数据。v1.0.0 默认显示会话标题，支持匿名编号。[标题隐私与任务计时](docs/ENGINEERING.md#tasks)
+主页左滑，一屏查看三个会话。轻点任务卡，回到主页就能看到关注的会话和计时。点 More 循环翻页，主页上滑查看最近四条更新。示例图里的短名称来自模拟数据。v1.1.0 默认显示会话标题，支持匿名编号。[标题隐私与任务计时](docs/ENGINEERING.md#tasks)
 
 ### 桌面模式与声音
 
