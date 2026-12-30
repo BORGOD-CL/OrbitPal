@@ -1,3 +1,4 @@
+import datetime
 import sqlite3
 import time
 from collectors import collect_cron
@@ -14,13 +15,13 @@ def make_db():
 def test_collect_cron_counts_and_failed():
     db = make_db()
     now_ms = int(time.time() * 1000)
-    day_start = now_ms - 3600_000  # 1小时前，保证落在今天
+    day_start = int(datetime.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
     db.execute("INSERT INTO scheduled_tasks VALUES ('t1','日报',?, 'completed', NULL)", (now_ms + 600_000,))
     db.execute("INSERT INTO scheduled_tasks VALUES ('t2','巡检',?, 'failed', NULL)", (now_ms + 900_000,))
     db.execute("INSERT INTO scheduled_tasks VALUES ('t3','已删',?, 'failed', 1)", (now_ms,))
     db.executemany("INSERT INTO scheduled_task_run_logs VALUES (?,?,?)", [
         ('t1', 'completed', day_start), ('t1', 'completed', day_start),
-        ('t2', 'failed', day_start), ('t2', 'completed', day_start - 86400_000),  # 昨天，不计
+        ('t2', 'failed', day_start), ('t2', 'completed', day_start - 1),  # 昨天，不计
     ])
     cron = collect_cron(db)
     assert cron["today"] == {"ok": 2, "fail": 1}
