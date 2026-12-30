@@ -124,15 +124,25 @@ class CompletionTone:
         self.last[cue]=now
         return cue
 
+class NativeDisconnect(OSError):
+    """A USB failure interrupted a native dictation attempt."""
+
 def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_slots=None):
     import select
     tone=CompletionTone()
     seen_slots=set()
     capable=False
     in_native=False
+    received_status=False
     seq=0;next_push=0;week=None;target=None;pending='ready';buf=b'';record=None;timeout=0
     def close_target():
         nonlocal target,record,in_native
+        if in_native and target:
+            try:
+                status,_=target.communicate('cancel\n',timeout=2)
+                print('Native recovery', 'cancelled' if status.strip()=='closed' else 'manual',flush=True)
+            except (OSError,subprocess.TimeoutExpired):
+                print('Native recovery manual',flush=True)
         in_native=False
         if target:
             try:target.stdin.close()
@@ -170,11 +180,12 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                 if line.startswith(b'BSI '):
                     if not line.startswith(b'BSI '+platform.encode()+b' '):raise RuntimeError('firmware mismatch')
                     if 'wx7' in msg and (' wx='+msg['wx7'].split(',')[1]+' ').encode() in line:week=msg['wx7']
-                    if seq==1 and b' before=' in line:
+                    if not received_status and b' before=' in line:
+                        received_status=True
                         import re
                         stats={k:int(v) for k,v in re.findall(r'(\w+)=(-?\d+)',line.decode('ascii',errors='ignore'))}
                         before=stats.get('before',0)
-                        print("On reconnect", {k:stats.get(k) for k in ('up','reset','bat','mv','chg','naps','secs','errs')},
+                        print("On reconnect", {k:stats.get(k) for k in ('up','reset','bat','mv','chg','naps','secs','errs','rec','busy')},
                               "clock offset seconds",before-stats.get('epoch',before) if before>=1704067200 else 'unknown',flush=True)
                     if seq<=3 or seq%120==0:print("watch connected",platform,"weather saved",bool(week),flush=True)
                 if line.startswith(b'MIC_TIMING ') and record:
@@ -204,7 +215,10 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                         print('Native control', 'finish' if finish else 'cancel', pending,flush=True)
                     except (OSError,subprocess.TimeoutExpired):
                         pending='manual'
+                    in_native=False
                     close_target();next_push=0
+                elif in_native and line in (b'NATIVE_ACK',b'NATIVE_LIVE'):
+                    print('Native device',line.decode('ascii'),flush=True)
                 elif in_native:
                     continue
                 elif line==b'PTT_CANCEL':close_target()
@@ -225,6 +239,10 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                         print("Voice failure",pending,type(exc).__name__,flush=True)
                     print("Voice status",pending,flush=True)
                     close_target();next_push=0
+    except (OSError,serial.SerialException) as exc:
+        if in_native:
+            raise NativeDisconnect() from exc
+        raise
     finally:close_target()
 def main():
     ap=argparse.ArgumentParser()
@@ -272,6 +290,9 @@ def main():
                 with serial.Serial(devices[0].device,115200,timeout=.05,write_timeout=1,exclusive=True) as port:
                     listen(port,args.platform,speech,stats,wx,args.chime,args.native_dictation,
                            counter.waiting if args.platform=="codex" else None)
+            except NativeDisconnect:
+                args.native_dictation=False
+                print('Native USB disconnected; using local ASR until bridge restart',flush=True)
             except (OSError,serial.SerialException) as ex:print(type(ex).__name__,flush=True)
         time.sleep(2)
 if __name__=="__main__":main()

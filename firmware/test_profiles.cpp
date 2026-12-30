@@ -4,7 +4,14 @@
 #include <cassert>
 #include <cstring>
 #include <cstdio>
+#include "src/voice_guard.h"
 int main(){
+    assert(!nativeLinkLost(false,false,true,3499,3499));
+    assert(nativeLinkLost(false,false,true,3500,3500));
+    assert(!nativeLinkLost(false,true,true,3500,3500));
+    assert(!nativeLinkLost(true,true,true,16000,7999));
+    assert(nativeLinkLost(true,true,true,16000,8000));
+    assert(nativeLinkLost(true,true,false,500,500));
     for(const char *key: {"codex","qoder"}){
         for(int i=0;i<4;i++){
             const char *states[]={"idle","running","awaiting","error"};

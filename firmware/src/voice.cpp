@@ -6,6 +6,9 @@
 #include <esp_heap_caps.h>
 #include <mbedtls/base64.h>
 #include "voice.h"
+#include <esp_timer.h>
+#include <esp_system.h>
+#include "voice_guard.h"
 #include "chime.h"
 #include "pin_config.h"
 #include "debug_io.h"
@@ -18,6 +21,12 @@ void watchStreamPublish(unsigned);
 unsigned watchStreamPosition();
 namespace {
 static bool live=false,nativeRequested=false;
+static uint32_t nativeAt=0;
+#ifdef WATCH_CODEX
+// Independent of LVGL and loopTask. Arm only for a physical BOOT recording.
+static esp_timer_handle_t recGuard=nullptr;
+static void stalledRecording(void*){esp_restart();}
+#endif
 constexpr unsigned rate=16000,limit=rate*20;
 static i2s_chan_handle_t rx=nullptr;
 static int16_t* pcm=nullptr;
@@ -90,6 +99,12 @@ static bool upload(){
 }
 }
 void voiceInit(){
+#ifdef WATCH_CODEX
+    esp_timer_create_args_t cfg={};
+    cfg.callback=stalledRecording;
+    cfg.name="recGuard";
+    if(esp_timer_create(&cfg,&recGuard)!=ESP_OK)recGuard=nullptr;
+#endif
     pinMode(PA,OUTPUT);digitalWrite(PA,LOW);
     panel=lv_obj_create(lv_layer_top());
     lv_obj_set_size(panel,410,410);lv_obj_center(panel);
@@ -121,7 +136,10 @@ bool previewCue(Cue cue){
 }
 void voiceHost(const char* action){
     if(!strcmp(action,"ready")){ready=true;lastHost=millis();}
-    if(on && !live && !strcmp(action,"native"))nativeRequested=true;
+    if(on && !live && !nativeRequested && !strcmp(action,"native")){
+        nativeRequested=true;nativeAt=lastHost=millis();
+        DBG_PRINTLN("NATIVE_ACK");
+    }
     if(on)return;
     if(!strncmp(action,"mutecheck",9) && strlen(action)==10 && action[9]>='0' && action[9]<='3'){
         if(!voiceBusy() && !watchStreaming()){
@@ -180,6 +198,11 @@ void voiceStart(){
     }
     pcm=(int16_t*)heap_caps_malloc(2*limit,MALLOC_CAP_SPIRAM);
     if(!pcm||!beginMic()){clearAudio();show("Mic error","ES7210",1800);return;}
+#ifdef WATCH_CODEX
+    if(!recGuard || esp_timer_start_once(recGuard,30000000ULL)!=ESP_OK){
+        stopMic();clearAudio();show("Mic error","Timer",1800);return;
+    }
+#endif
     on=true;show(trWatch("Listening","正在聆听"),trWatch("PWR cancels","按电源键取消"),21000);
     if(live){watchStreamStart(pcm);lv_label_set_text(detail,"USB MIC   /   LIVE");}
     else {DBG_PRINTLN("NATIVE_CAP");DBG_PRINTLN("PTT_BEGIN");}
@@ -202,6 +225,8 @@ void voiceTick(bool held,bool cancel){
             int v=stereo[i];pcm[samples++]=v;peak=max(peak,abs(v));
         }
     }
+    if(nativeRequested && nativeLinkLost(live,watchStreaming(),dbgOn(),millis()-nativeAt,millis()-lastHost))
+        cancel=true;
     if(nativeRequested && !live && held && !cancel && watchStreaming()){
         live=true;
         samples=0;
@@ -214,6 +239,9 @@ void voiceTick(bool held,bool cancel){
         released=0;
         DBG_PRINT("MIC_TIMING ms=%u samples=%u\n",(unsigned)(millis()-started),samples);
         stopMic();on=false;
+#ifdef WATCH_CODEX
+        esp_timer_stop(recGuard);
+#endif
         if(live){
             uint32_t t=millis();
             while(!cancel && watchStreaming() && samples>=1024 && watchStreamPosition()+16<=samples && millis()-t<200)delay(1);
@@ -221,7 +249,7 @@ void voiceTick(bool held,bool cancel){
                 if(cancel || !watchStreaming())DBG_PRINTLN("NATIVE_CANCEL");
                 else DBG_PRINTLN("NATIVE_END");
             }
-            watchStreamStart(nullptr);live=false;show("USB MIC","Stopped",900);
+            watchStreamStart(nullptr);live=false;show("USB MIC",cancel?"Cancelled":"Stopped",900);
         }else if(nativeRequested){
             DBG_PRINTLN("NATIVE_CANCEL");
             show("USB MIC","Not connected",1800);
