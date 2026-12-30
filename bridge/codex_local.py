@@ -19,6 +19,7 @@ class Counter:
         self.questions={}
         self.running={}
         self.done={}
+        self.next_discovery=0.0
         self.fail_until={}
     def scan(self):
         now=dt.datetime.now(TZ)
@@ -26,9 +27,19 @@ class Counter:
         for d in (day,day-dt.timedelta(days=1)):
             for path in sorted((self.root/d.strftime('%Y/%m/%d')).glob('rollout-*.jsonl')):
                 self.read(path,day)
-        for path in list(self.running):
-            if path not in self.offsets:continue
-            self.read(path,day)
+        # Resuming a thread appends to the file in its original date folder.
+        # Discover by metadata periodically, then follow already seen files.
+        current={self.root/d.strftime('%Y/%m/%d') for d in (day,day-dt.timedelta(days=1))}
+        if time.monotonic()>=self.next_discovery:
+            self.next_discovery=time.monotonic()+15
+            cutoff=time.time()-86400
+            for path in self.root.glob('[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9]/rollout-*.jsonl'):
+                if path.parent in current or path in self.offsets:continue
+                try:
+                    if not path.is_symlink() and path.stat().st_mtime>=cutoff:self.read(path,day)
+                except OSError:continue
+        for path in list(self.offsets):
+            if path.parent not in current:self.read(path,day)
         self.live=set()
         for path in self.running:
             try:

@@ -40,3 +40,22 @@ def test_close(session,end):
     assert c.snapshot()["state"]=="awaiting"
     e(end)
     assert c.snapshot()["state"]!="awaiting"
+
+def test_resumed_old_session(tmp_path):
+    now=dt.datetime.now(TZ)
+    old=tmp_path/(now-dt.timedelta(days=10)).strftime('%Y/%m/%d')
+    old.mkdir(parents=True)
+    path=old/'rollout-resumed.jsonl'
+    def emit(kind,**fields):
+        with path.open('a') as f:
+            print(json.dumps(dict(timestamp=now.isoformat(),type='event_msg' if kind.startswith('task_') else 'response_item',payload=dict(type=kind,**fields)),separators=(',',':')),file=f)
+    emit('task_started')
+    emit('function_call',name='request_user_input_async',call_id='old')
+    c=Counter(tmp_path)
+    assert c.snapshot()['state']=='awaiting'
+    emit('function_call_output',call_id='old',output='{"accepted":true}')
+    assert c.snapshot()['state']=='awaiting'
+    emit('task_complete')
+    assert c.snapshot()['done']==1
+    emit('task_started')
+    assert c.snapshot()['state']=='running'
