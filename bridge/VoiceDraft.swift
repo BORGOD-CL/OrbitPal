@@ -11,6 +11,33 @@ func attr(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
     return AXUIElementCopyAttributeValue(e, name as CFString, &val) == .success ? val : nil
 }
 let bundle = CommandLine.arguments.last=="qoder" ? "com.qoder.app" : "com.openai.codex"
+// Qoder 0.6.12 uses an Electron contenteditable inside its chat composer.
+// Enable the accessibility tree only for the foreground Qoder process.
+func prepareQoderEditor(){
+    guard bundle=="com.qoder.app",AXIsProcessTrusted(),
+          let app=NSWorkspace.shared.frontmostApplication,app.bundleIdentifier==bundle else{return}
+    let root=AXUIElementCreateApplication(app.processIdentifier)
+    if attr(root,kAXFocusedUIElementAttribute) == nil {
+        guard AXUIElementSetAttributeValue(root,"AXManualAccessibility" as CFString,kCFBooleanTrue) == .success else{return}
+        for _ in 0..<12 {
+            usleep(40000)
+            if !app.isActive || attr(root,kAXFocusedUIElementAttribute) != nil {break}
+        }
+    }
+}
+func qoderComposer(_ element:AXUIElement)->Bool{
+    func hasClass(_ e:AXUIElement,_ name:String)->Bool{
+        (attr(e,"AXDOMClassList") as? [String])?.contains(name)==true
+    }
+    guard hasClass(element,"loop-rich-editor") else{return false}
+    var node=element
+    for _ in 0..<6 {
+        guard let p=parent(node),attr(p,kAXRoleAttribute) as? String=="AXGroup" else{return false}
+        if hasClass(p,"group/chat-composer"){return true}
+        node=p
+    }
+    return false
+}
 func editor() -> AXUIElement? {
     guard AXIsProcessTrusted(), let a=NSWorkspace.shared.frontmostApplication, a.bundleIdentifier==bundle,
           let object=attr(AXUIElementCreateApplication(a.processIdentifier), kAXFocusedUIElementAttribute),
@@ -18,6 +45,9 @@ func editor() -> AXUIElement? {
     let e = object as! AXUIElement
     guard let role=attr(e,kAXRoleAttribute) as? String, role=="AXTextArea" || role=="AXTextField",
           (attr(e,kAXSubroleAttribute) as? String) != "AXSecureTextField" else{return nil}
+    if bundle=="com.qoder.app" {
+        return role=="AXTextArea" && qoderComposer(e) ? e:nil
+    }
     let clues=[kAXPlaceholderValueAttribute,kAXDescriptionAttribute,kAXIdentifierAttribute].compactMap {attr(e,$0) as? String}.joined(separator:" ").lowercased()
     let codexLabel = bundle=="com.openai.codex" && role=="AXTextArea" &&
         ["和 Codex 一起工作","Work with Codex"].contains(attr(e,kAXDescriptionAttribute) as? String ?? "")
@@ -26,6 +56,7 @@ func editor() -> AXUIElement? {
 }
 // Clipboard-only mode never queries a focused editor or writes to an app.
 let clipboardOnly = ProcessInfo.processInfo.environment["ORBITPAL_CLIPBOARD_ONLY"] == "1"
+if !clipboardOnly{prepareQoderEditor()}
 let target=clipboardOnly ? nil : editor()
 import CoreAudio
 
