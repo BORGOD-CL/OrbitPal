@@ -19,7 +19,7 @@ LV_FONT_DECLARE(font_cjk_16)
 namespace {
 void (*openIdle)()=nullptr;
 lv_obj_t *face,*portrait,*digits,*calendar,*stateLine,*detail,*rim,*dots[4],*info,*heading,*value,*caption,*more;
-lv_image_dsc_t bitmap[8]{};
+lv_image_dsc_t bitmap[9]{};
 unsigned page=0, active=0, done=0, failed=0;
 int previous=0;
 bool down=false, stale=false, canUndo=false;
@@ -242,7 +242,7 @@ void render(){
 }
 void showRole(int idx){
     auto t=themeGet(idx);
-    if(!t||idx>=8)return;
+    if(!t||idx>=9)return;
 
     auto &bm=bitmap[idx];
     if(!bm.data){

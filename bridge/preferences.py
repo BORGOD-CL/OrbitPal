@@ -8,7 +8,7 @@ PLACE = r'[a-zA-Z0-9-]{1,14},[0-9]{3,4},[0-9]{4,5}'
 COMMAND = re.compile(
     r'(?:lang|usb|battery|anim|breath|eco|quiet|done|review|fail|release)=[01]'
     r'|bright=(?:[1-9][0-9]?|100)|wait=(?:30|60|120)|off=(?:60|300|600)'
-    r'|(?:volume|city)=[0-2]|preview=[0-3]|theme=[0-7]|place=' + PLACE + r'|sync|permission'
+    r'|(?:volume|city)=[0-2]|preview=[0-3]|theme=[0-8]|place=' + PLACE + r'|sync|permission|pair=(?:off|[0-9a-f]{8})'
 )
 
 def location(value):

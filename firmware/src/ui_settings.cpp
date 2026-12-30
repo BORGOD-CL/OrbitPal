@@ -25,7 +25,7 @@ LV_FONT_DECLARE(font_cjk_24)
 #include "ui_sounds.h"
 void settingsSounds(){SoundPage::show();}
 
-static const char* FW_VERSION = "1.0.0";
+static const char* FW_VERSION = "1.1-RC1";
 static const char* DEVICE_SERIAL = "BSI-2027-000";  // V3 meta 到位后由桥接/配置覆盖
 static const char* OWNER = "BSI";
 
@@ -441,7 +441,7 @@ void settingsRefreshValues() {
     lv_label_set_text(offVal,s.standby_anim?b:"--");
     lv_label_set_text(skinVal, themeGet(themeCurrent())->name);
     const Meta& m = metaGet();
-    lv_label_set_text(fwVal, WATCH_NAME " 1.0.0");SoundPage::refreshSummary();
+    lv_label_set_text(fwVal, WATCH_NAME " 1.1-RC1");SoundPage::refreshSummary();
 #ifdef ARDUINO
     int pct=powerBattPercent();
     if(pct>=0)lv_label_set_text_fmt(batVal,"%d%%  %dmV",pct,(int)powerBattVoltageMv());

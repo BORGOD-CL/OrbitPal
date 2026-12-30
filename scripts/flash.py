@@ -85,8 +85,12 @@ def main():
     require(len(ports) == 1 and ports[0][1] == args.write, 'Connect only the selected board')
     port = ports[0][0]
     if 'JTAG' not in port.description:
-        with serial.Serial(port.device, 1200, timeout=.2, exclusive=True):
-            time.sleep(.1)
+        try:
+            with serial.Serial(port.device, 1200, timeout=.2, exclusive=True):
+                time.sleep(.1)
+        except OSError as err:
+            if err.errno!=6:raise
+            print("USB reset during 1200bps touch; check bootloader identity")
     esp = connect(args.write)
     try:
         require(esp.CHIP_NAME == 'ESP32-S3' and bytes(esp.read_mac()).hex().upper() == args.write,

@@ -102,8 +102,25 @@ int main(int argc, char** argv) {
     // 收回手动 tick 源保证确定性快进
     lv_tick_set_cb(nullptr);
     if(argc>1 && std::string(argv[1])=="duo")themeInit();
+#ifdef WATCH_CODEX
+    bool preview=argc>1 && std::string(argv[1])=="codex-idle";
+    if(preview){themeInit();themeSetCurrent(8);}
+#endif
     dialInit();
     refresh(10);
+#ifdef WATCH_CODEX
+    if(preview){
+        if(!dialPortrait() || themeCurrent()!=8)return 7;
+        dialSetState(ST_IDLE);refresh(4);shoot("codex_","home");
+        standbyInit();standbyShow();standbySetState(ST_IDLE);
+        for(int i=0;i<100;i++){
+            char n[12];snprintf(n,sizeof n,"%03d",i);
+            refresh(3);shoot("orbit_",n);
+        }
+        standbyHide();themeSetCurrent(0);dialApplyTheme(0);
+        return themeCurrent()==0?0:8;
+    }
+#endif
 
     if(argc>1 && std::string(argv[1])=="duo"){
         VoicePanel panel{};panel.init();standbyInit();themeWallInit();settingsInit();newyearInit();coachInit();bootInit();

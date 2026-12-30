@@ -35,6 +35,25 @@ static lv_image_dsc_t curDsc[8];
 static const void* curPtrs[8];
 
 static lv_obj_t *statusLabel,*avatar;
+#ifdef WATCH_CODEX
+static lv_obj_t *halo;
+static void spin(void *obj,int32_t degrees){
+    lv_arc_set_rotation((lv_obj_t*)obj,degrees);
+    lv_obj_set_style_arc_opa((lv_obj_t*)obj,255-abs(180-degrees)*2/3,LV_PART_INDICATOR);
+}
+static void setHalo(bool enabled){
+    lv_anim_delete(halo,spin);
+    if(!enabled){lv_obj_add_flag(halo,LV_OBJ_FLAG_HIDDEN);return;}
+    lv_obj_remove_flag(halo,LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_arc_color(halo,lv_color_hex(watchColor(cur)),LV_PART_INDICATOR);
+    spin(halo,0);
+    if(!settingsGet().breath || !settingsGet().standby_anim)return;
+    lv_anim_t a;lv_anim_init(&a);lv_anim_set_var(&a,halo);
+    lv_anim_set_exec_cb(&a,spin);lv_anim_set_values(&a,0,360);
+    lv_anim_set_duration(&a,cur==ST_RUNNING?2400:4800);
+    lv_anim_set_repeat_count(&a,LV_ANIM_REPEAT_INFINITE);lv_anim_start(&a);
+}
+#endif
 static uint32_t stateColor(QState s){return watchColor(s);}
 
 static void breathCb(void* var, int32_t v) {
@@ -125,6 +144,14 @@ void standbyInit() {
     lv_obj_set_style_arc_color(arc, lv_color_hex(0x1A1A1A), LV_PART_MAIN);
 
     lv_obj_add_event_cb(scr,orbitTicks,LV_EVENT_DRAW_MAIN,nullptr);
+#ifdef WATCH_CODEX
+    halo=lv_arc_create(scr);lv_obj_set_size(halo,242,242);lv_obj_center(halo);
+    lv_obj_remove_flag(halo,LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_style(halo,nullptr,LV_PART_KNOB);
+    lv_arc_set_bg_angles(halo,0,360);lv_arc_set_angles(halo,0,92);
+    lv_obj_set_style_arc_width(halo,2,0);lv_obj_set_style_arc_color(halo,lv_color_hex(0x193238),0);
+    lv_obj_set_style_arc_width(halo,5,LV_PART_INDICATOR);setHalo(false);
+#endif
     avatar=lv_image_create(scr);lv_obj_center(avatar);lv_image_set_scale(avatar,340);
     lv_obj_add_flag(avatar,LV_OBJ_FLAG_HIDDEN);
     anim = lv_animimg_create(scr);
@@ -163,12 +190,17 @@ void standbySetState(QState s) {
         breathStop();
         lv_obj_set_style_arc_color(arc, lv_color_hex(stateColor(s)), LV_PART_INDICATOR);
     }
+#ifdef WATCH_CODEX
+    setHalo(themeCurrent()==8);
+#endif
     if(themeCurrent()>0 && dialPortrait()){
+        okPending=false;
         lv_obj_add_flag(anim,LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(ph,LV_OBJ_FLAG_HIDDEN);
         lv_image_set_src(avatar,dialPortrait());
+        lv_image_set_scale(avatar,themeCurrent()==8?256:340);
         lv_obj_remove_flag(avatar,LV_OBJ_FLAG_HIDDEN);
-        orbitMove(avatar,settingsGet().breath?6:0,s==ST_RUNNING?850:1600,true);
+        orbitMove(avatar,themeCurrent()!=8 && settingsGet().breath?6:0,s==ST_RUNNING?850:1600,true);
         return;
     }
     lv_obj_add_flag(avatar,LV_OBJ_FLAG_HIDDEN);
@@ -209,6 +241,9 @@ void standbyShow() {
     lv_screen_load(scr);lastRotMs=lv_tick_get();standbySetState(cur);standbyTick();
 }
 void standbyHide() {
+#ifdef WATCH_CODEX
+    setHalo(false);
+#endif
     okPending=false;breathStop();lv_anim_delete(anim,nullptr);
     orbitMove(avatar,0,0,false);lv_screen_load(dialScr);dialTick();
 }

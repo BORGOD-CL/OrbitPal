@@ -3,8 +3,8 @@ from preferences import COMMAND,location
 from weather7 import Weather
 
 def test_allowed():
-    assert all(COMMAND.fullmatch(x) for x in ('usb=0','theme=7','off=600','release=1','bright=100','place=Chengdu,3067,10407'))
-    assert not any(COMMAND.fullmatch(x) for x in ('gift=H','theme=8','off=42','bright=0','lang=2','eco=1\nusb=1'))
+    assert all(COMMAND.fullmatch(x) for x in ('usb=0','theme=7','theme=8','off=600','release=1','bright=100','place=Chengdu,3067,10407'))
+    assert not any(COMMAND.fullmatch(x) for x in ('gift=H','theme=9','off=42','bright=0','lang=2','eco=1\nusb=1'))
 
 def test_custom(tmp_path,monkeypatch):
     p=tmp_path/'weather.json'
@@ -29,7 +29,7 @@ def test_no_replay(monkeypatch):
         link.active=True
         assert link.poll() is None
         writer.write((link.session+' theme=7\n').encode())
-        assert link.poll()=='theme=7'
+        assert link.poll()=='theme=7','theme=8'
         writer.write((link.session+' permission\n'+link.session+' bright=71\n').encode())
         assert link.poll()=='permission'
         assert link.poll()=='bright=71'

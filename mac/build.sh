@@ -19,7 +19,7 @@ swiftc -O -parse-as-library bridge/LocalSpeech.swift -o "$engine/LocalSpeech"
 "$engine/VoiceDraft" --test-selection codex
 cp -R mac/Avatars "$base/Resources/"
 cp mac/OrbitPal.swift "$stage/main.swift"
-swiftc -O "$stage/main.swift" mac/Preferences.swift mac/Cities.swift -o "$base/MacOS/OrbitPal"
+swiftc -O "$stage/main.swift" mac/Preferences.swift mac/Cities.swift mac/Radio.swift -o "$base/MacOS/OrbitPal"
 cp mac/Info.plist.in "$base/Info.plist"
 plutil -lint "$base/Info.plist"
 codesign --force --deep --sign "${ORBITPAL_SIGN_IDENTITY:--}" "$stage/OrbitPal.app"

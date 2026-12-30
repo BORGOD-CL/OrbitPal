@@ -114,7 +114,7 @@ struct SettingsPanel:View {
                 }
                 Spacer()
                 note(host.status.title)
-                note("1.0.0")
+                note("1.1 RC1")
             }.padding(16).frame(width:180).background(.thinMaterial)
             Divider()
             VStack(alignment:.leading,spacing:0){
@@ -155,6 +155,15 @@ struct SettingsPanel:View {
                 }
                 note(tr("Switching restarts the bridge. Match the firmware already installed.","切换平台会重启桥接，设备固件保持不变。请选择已烧录的平台。"))
             }
+            Section("Bluetooth"){
+                HStack{
+                    Button(tr("Pair over USB","通过 USB 配对")) {
+                        model.send(String(format:"pair=%08x",UInt32.random(in:1...UInt32.max)))
+                    }
+                    Button(tr("Disable","关闭蓝牙")){model.send("pair=off")}
+                }.disabled(!model.ready || host.device?.contains("1.1") != true)
+                note(tr("Unplug after the code appears. Enter it on this Mac within two minutes. Reconnect USB for settings.","显示配对码后拔线，2 分钟内在本机输入配对码。修改设置需接回 USB。"))
+            }
         case 4:
             Section{
                 Toggle(tr("Clipboard only","仅复制到剪贴板"),isOn:Binding(get:{host.clipboard},set:{_ in host.copyOnly()})).toggleStyle(.switch)
@@ -177,7 +186,7 @@ struct SettingsPanel:View {
             }
         default:
             Section{
-                LabeledContent("OrbitPal",value:"1.0.0")
+                LabeledContent("OrbitPal",value:"1.1 RC1")
                 LabeledContent(tr("Bridge","桥接"),value:host.status.title)
                 LabeledContent(tr("Device","设备"),value:host.device ?? "—")
                 Link("GitHub · OrbitPal",destination:URL(string:"https://github.com/BORGOD-CL/OrbitPal")!)
@@ -235,7 +244,7 @@ struct SettingsPanel:View {
         default:
             Section{
                 LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:4),spacing:16){
-                    ForEach(0..<8,id:\.self){i in
+                    ForEach(0..<(host.platform=="codex" && host.device?.contains("1.1") == true ? 9 : 8),id:\.self){i in
                         Button{model.send("theme=\(i)")}label:{
                             VStack{
                                 if let url=Bundle.main.url(forResource:String(i),withExtension:"png",subdirectory:"Avatars"),let img=NSImage(contentsOf:url){
@@ -243,7 +252,7 @@ struct SettingsPanel:View {
                                         .overlay(Circle().stroke(value("theme")==i ? Color.accentColor:Color.clear,lineWidth:3))
                                         .overlay(alignment:.bottomTrailing){if value("theme")==i{Image(systemName:"checkmark.circle.fill").foregroundStyle(.white,Color.accentColor).font(.title3)}}
                                 }
-                                Text(["Q达鸭","大富翁","蔡小包","娜美","BSI-曦","预小助","章小鱼","flops"][i])
+                                Text(["Q达鸭","大富翁","蔡小包","娜美","BSI-曦","预小助","章小鱼","flops","Codex"][i])
                             }.padding(4)
                         }.buttonStyle(.plain).accessibilityAddTraits(value("theme")==i ? .isSelected:[])
                     }

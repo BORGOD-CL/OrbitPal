@@ -4,6 +4,10 @@
 #include "assets_pack.h"
 #include <cstring>
 #include <cstdio>
+#ifdef WATCH_CODEX
+#include "codex_mark.h"
+static const PackEntry mark={"codex160",1,0,1,160,160};
+#endif
 
 #ifdef ARDUINO
 #include <esp_partition.h>
@@ -33,6 +37,9 @@ static uint8_t* gifP[2];   // 一次性分配，轮换时原地 esp_partition_re
 static int gifNext = 0;
 
 const uint8_t* assetsPersistent(const PackEntry* e) {
+#ifdef WATCH_CODEX
+    if(e==&mark)return codexPixels();
+#endif
     if (!e || !part) return nullptr;
     if (e->kind == 1) {  // avatar：常驻表，不驱逐
         for (int i = 0; i < permN; i++)
@@ -77,6 +84,9 @@ const uint8_t* assetsPersistent(const PackEntry* e) {
 }
 #else
 const uint8_t* assetsPersistent(const PackEntry* e) {
+#ifdef WATCH_CODEX
+    if(e==&mark)return codexPixels();
+#endif
     return base ? base + e->offset : nullptr;  // sim 整文件 mmap 天然持久
 }
 #endif
@@ -128,6 +138,9 @@ bool assetsPackInit() {
 }
 
 const PackEntry* assetsFind(const char* name) {
+#ifdef WATCH_CODEX
+    if(!strcmp(name,mark.name))return &mark;
+#endif
     for (int i = 0; i < PACK_COUNT; i++)
         if (strcmp(PACK_ENTRIES[i].name, name) == 0) return &PACK_ENTRIES[i];
     return nullptr;

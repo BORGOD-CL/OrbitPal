@@ -8,7 +8,11 @@ static Preferences prefs;
 
 static int nvsRead(char* buf, int cap) {
     prefs.begin("qwtheme", true);
+    #ifdef WATCH_CODEX
+    String s = prefs.getString("idx", "8");
+#else
     String s = prefs.getString("idx", "0");
+#endif
     prefs.end();
     strncpy(buf, s.c_str(), cap - 1);
     buf[cap - 1] = 0;

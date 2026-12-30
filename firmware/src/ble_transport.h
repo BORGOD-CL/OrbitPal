@@ -8,6 +8,9 @@ public:
     LinkType type() override { return LINK_BLE; }
     bool poll(Frame& out) override;
     void begin();
+    bool configure(const char*);
+    void tick();
+    bool send(const uint8_t*,size_t);
     bool connected();
     bool pause();
     void resume();

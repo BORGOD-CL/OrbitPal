@@ -1,3 +1,4 @@
+#include "ble_transport.h"
 // ES7210 register settings derived from Espressif esp-adf esp_codec_dev ES7210 (Apache-2.0).
 // USB push to talk. Audio can leave the board only after a physical BOOT hold.
 #include <Arduino.h>
@@ -79,7 +80,30 @@ static void clearAudio(){
     if(pcm){memset(pcm,0,samples*2);free(pcm);pcm=nullptr;}
     memset(stereo,0,sizeof(stereo));samples=0;
 }
+static bool viaRadio=false;
+static bool radioLine(const char* s){
+    auto bt=BleTransport::instance();
+    return bt && bt->send((const uint8_t*)s,strlen(s));
+}
+static bool voiceLink(){
+    auto bt=BleTransport::instance();
+    return viaRadio?(!dbgOn() && bt && bt->connected()):dbgOn();
+}
 static bool upload(){
+    if(viaRadio){
+        unsigned char line[520];line[0]='@';
+        char head[32];snprintf(head,sizeof head,"PTT %u\n",samples);
+        if(!radioLine(head))return false;
+        uint32_t start=millis();
+        for(unsigned pos=0;pos<samples;pos+=192){
+            size_t n=0;
+            if(mbedtls_base64_encode(line+1,sizeof(line)-2,&n,(const unsigned char*)(pcm+pos),2*min(192u,samples-pos)))return false;
+            line[n+1]=10;
+            if(millis()-start>20000 || !BleTransport::instance()->send(line,n+2))return false;
+            if(pos%3072==0){lv_timer_handler();delay(1);}
+        }
+        return radioLine("PTT_END\n");
+    }
     if(!dbgOn()||!Serial.printf("\nPTT %u\n",samples))return false;
     unsigned char out[520];out[0]=64;
     for(unsigned pos=0;pos<samples;pos+=192){
@@ -165,7 +189,8 @@ void voiceHost(const char* action){
 void voiceStart(){
     nativeRequested=false;
     live=watchStreaming();
-    if(!live && (!ready || millis()-lastHost>12000 || !dbgOn())){
+    viaRadio=!live && !dbgOn();
+    if(!live && (!ready || millis()-lastHost>12000 || !voiceLink())){
         show(trWatch("Voice unavailable","语音未连接"),trWatch("Start Mac bridge","启动电脑桥接"),1800);return;
     }
     pcm=(int16_t*)heap_caps_malloc(2*limit,MALLOC_CAP_SPIRAM);
@@ -176,7 +201,7 @@ void voiceStart(){
     on=true;show(trWatch("Listening","正在聆听"),trWatch("PWR cancels","按电源键取消"),21000);
     if(live){watchStreamStart(pcm);lv_label_set_text(detail,"USB MIC   /   LIVE");}
     else {
-        DBG_PRINTLN("PTT_BEGIN");
+        if(viaRadio)radioLine("PTT_BEGIN\n");else DBG_PRINTLN("PTT_BEGIN");
     }
 }
 void voiceTick(bool held,bool cancel){
@@ -208,7 +233,7 @@ void voiceTick(bool held,bool cancel){
         DBG_PRINTLN("NATIVE_LIVE");
     }
     if(live)watchStreamPublish(samples);
-    if(cancel||(live?!watchStreaming():!dbgOn())||(!held && millis()-released>=150)||samples>=limit||millis()-started>=20500){
+    if(cancel||(live?!watchStreaming():!voiceLink())||(!held && millis()-released>=150)||samples>=limit||millis()-started>=20500){
         released=0;
         DBG_PRINT("MIC_TIMING ms=%u samples=%u\n",(unsigned)(millis()-started),samples);
         stopMic();on=false;
@@ -224,12 +249,12 @@ void voiceTick(bool held,bool cancel){
         }else if(nativeRequested){
             DBG_PRINTLN("NATIVE_CANCEL");
             show("USB MIC","Not connected",1800);
-        }else if(cancel||!dbgOn()||samples<rate/4){
-            DBG_PRINTLN("PTT_CANCEL");
+        }else if(cancel||!voiceLink()||samples<rate/4){
+            if(viaRadio)radioLine("PTT_CANCEL\n");else DBG_PRINTLN("PTT_CANCEL");
             show(trWatch("Cancelled","已取消"),"",950);
         }else{
             show(trWatch("Transcribing","正在转写"),"Mac",25000,VoicePanel::Working);ui.update(millis(),0);lv_timer_handler();
-            if(!upload())show("USB error","Retry",3000);
+            if(!upload()){if(viaRadio)radioLine("\nPTT_CANCEL\n");show(viaRadio?"BLE error":"USB error","Retry",3000);}
             else if(!held && !watchStreaming()){
                 time_t now=time(nullptr);struct tm tm={};
                 int hour=now>=1704067200 && localtime_r(&now,&tm)?tm.tm_hour:-1;

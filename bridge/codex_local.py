@@ -16,6 +16,7 @@ class Counter:
         self.ids={}
         self.completed={}
         self.waiting=None
+        self.questions={}
         self.running={}
         self.done={}
         self.fail_until={}
@@ -45,8 +46,9 @@ class Counter:
             if kind=='R' and path not in self.live:continue
             if kind!='R' and now-at>86400:continue
             sid=path.stem[-36:]
-            if kind=='R' and hashlib.sha256(sid.encode()).hexdigest()[:16] in waiting:
+            if kind=='R' and (any(self.questions.get(path,{}).values()) or hashlib.sha256(sid.encode()).hexdigest()[:16] in waiting):
                 kind='W'
+                stats['state']='awaiting'
             seconds=max(0,int(now-at)) if kind in ('R','W') else elapsed
             rows.append((kind,at,path,seconds,sid))
         rows.sort(key=lambda r:({'W':0,'R':1}.get(r[0],2),-r[1],str(r[2])))
@@ -55,6 +57,38 @@ class Counter:
                         for kind,_,path,seconds,sid in rows[:8]]
         return stats
 
+    def review_event(self,path,line):
+        # Decode only bounded tool envelopes. Never persist prompts or answers.
+        if path not in self.running or b'"response_item"' not in line[:180]:
+            return
+        if not any(marker in line for marker in (b'request_user_input',b'"function_call_output"',b'<send_user_message_question_reply>')):
+            return
+        try:
+            p=json.loads(line)['payload']
+            kind=p['type']
+            key=p.get('call_id')
+            pending=self.questions.setdefault(path,{})
+            if kind=='message' and p.get('role')=='user':
+                text=p['content'][0]['text'].strip()
+                tag='send_user_message_question_reply'
+                if not (text.startswith('<'+tag+'>') and text.endswith('</'+tag+'>')):
+                    return
+                for item in json.loads(text.split('>',1)[1].rsplit('<',1)[0]):
+                    name,answered,index=json.loads(item['questionItemId'])
+                    if name=='request_user_input_async' and answered in pending:
+                        pending[answered]=False
+            elif isinstance(key,str) and 0<len(key)<=160:
+                if kind=='function_call' and p.get('name') in ('request_user_input_async','request_user_input'):
+                    pending.setdefault(key,p['name'])
+                elif kind=='function_call_output' and pending.get(key):
+                    if pending[key]=='request_user_input_async':
+                        try:
+                            if json.loads(p['output']).get('accepted') is True:return
+                        except (ValueError,AttributeError,TypeError):pass
+                    pending[key]=False
+        except (ValueError,KeyError,IndexError,TypeError,AttributeError,RecursionError):
+            return
+
     def read(self,path,day):
         try:
             size=path.stat().st_size
@@ -62,6 +96,7 @@ class Counter:
             if size==pos:return
             if size<pos:
                 for date,n in self.completed.pop(path,{}).items():self.done[date]-=n
+                self.questions.pop(path,None)
                 self.latest.pop(path,None)
                 self.running.pop(path,None)
                 self.fail_until.pop(path,None)
@@ -70,11 +105,14 @@ class Counter:
                 while src.tell()<size:
                     header=src.readline(256)
                     if not header:break
-                    tail=header
+                    prefix=tail=header
                     while not tail.endswith(b'\n'):
                         tail=src.readline(65536)
                         if not tail:return
+                        if len(prefix)<65536:prefix+=tail
                     match=HEADER.match(header)
+                    if not match and len(prefix)<=65536 and prefix.endswith(b'\n'):
+                        self.review_event(path,prefix)
                     if match:
                         stamp,kind=match.groups()
                         try:
@@ -89,6 +127,7 @@ class Counter:
                         self.fail_until.pop(path,None)
                         if kind==b'task_failed':
                             self.fail_until[path]=at+12
+                        self.questions.pop(path,None)
                         if kind==b'task_started': self.running[path]=at
                         else:
                             self.running.pop(path,None)

@@ -5,9 +5,10 @@
 <key>CFBundleExecutable</key><string>OrbitPal</string>
 <key>CFBundleIdentifier</key><string>io.orbitpal.desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1010</string>
-<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>CFBundleVersion</key><string>1101</string>
+<key>CFBundleShortVersionString</key><string>1.1.0</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Connect to your paired OrbitPal for status and push-to-talk when USB is unplugged.</string>
 <key>LSUIElement</key><true/>
 <key>NSSpeechRecognitionUsageDescription</key><string>Transcribe recordings from the BOOT button into a draft on this Mac.</string>
 </dict></plist>

@@ -15,6 +15,9 @@ void themeInit() {
         {"预小助",  0xF5DFB9, "yuxiaozhu"},
         {"章小鱼",  0xFFD966, "zhangxiaoyu"},  // 主色近白回退
         {"flops",   0x20587F, "flops"},
+#ifdef WATCH_CODEX
+        {"Codex",   0x6FEFD0, "codex"},
+#endif
     };
     for (unsigned i = 0; i < sizeof(themes) / sizeof(themes[0]); i++)
         reg[count++] = &themes[i];

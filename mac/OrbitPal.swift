@@ -22,6 +22,7 @@ func arguments(_ platform:String,_ clipboard:Bool,_ anonymous:Bool)->[String]{
 }
 func event(_ line:String)->String? {
     if line.hasPrefix("watch connected ") || line.hasPrefix("On reconnect ") {return "online"}
+    if line=="Radio connected"{return "radio"}
     if line.hasPrefix("Device missing"){return "missing"}
     if line.hasPrefix("Multiple devices"){return "multiple"}
     if line.hasPrefix("Device timeout"){return "busy"}
@@ -39,6 +40,7 @@ func event(_ line:String)->String? {
 }
 func title(_ state:String)->String {
     switch state {
+    case "radio":return tr("Bluetooth connected","蓝牙已连接")
     case "online":return tr("Connected","已连接")
     case "missing":return tr("Waiting for USB","等待连接 USB")
     case "multiple":return tr("Connect just one board","请只连接一块开发板")
@@ -56,7 +58,7 @@ func title(_ state:String)->String {
 }
 func supportsPreview(_ device:String?)->Bool {
     guard let version=device?.split(separator:" ").last else{return false}
-    return version=="1.0.0" || version=="1.0-RC5" || version=="1.0-RC5.1"
+    return version=="1.1-RC1" || version=="1.0.0" || version=="1.0-RC5" || version=="1.0-RC5.1"
 }
 func deviceInfo(_ line:String)->String? {
     let fields=line.split(separator:" ")
@@ -136,7 +138,7 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     }
     func menuNeedsUpdate(_ menu:NSMenu){
         menu.removeAllItems()
-        menu.addItem(NSMenuItem(title:"OrbitPal   1.0.0",action:nil,keyEquivalent:""))
+        menu.addItem(NSMenuItem(title:"OrbitPal   1.1 RC1",action:nil,keyEquivalent:""))
         menu.addItem(status)
         if let device=device {menu.addItem(NSMenuItem(title:device,action:nil,keyEquivalent:""))}
         add(tr("Settings…","设置…"),#selector(preferences))
@@ -251,8 +253,14 @@ final class MenuController:NSObject,NSApplicationDelegate,NSMenuDelegate {
     @objc func quit(){NSApp.terminate(nil)}
     func applicationWillTerminate(_ notification:Notification){stop()}
 }
+if CommandLine.arguments.count==3 && CommandLine.arguments[1]=="--radio"{
+    let radio=Radio(CommandLine.arguments[2])
+    withExtendedLifetime(radio){RunLoop.main.run()}
+    exit(0)
+}
 if CommandLine.arguments.contains("--self-test"){
     precondition(deviceInfo("Device info 99 1.0.0")=="USB   ·   99%   ·   1.0.0")
+    precondition(supportsPreview(deviceInfo("Device info 99 1.1-RC1")))
     precondition(supportsPreview(deviceInfo("Device info 99 1.0.0")))
     precondition(supportsPreview(deviceInfo("Device info 99 1.0-RC5.1")))
     precondition(!supportsPreview(deviceInfo("Device info 99 1.0-RC4")) && !supportsPreview(nil))

@@ -145,6 +145,8 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
     in_native=False
     received_status=False
     controls=Controls()
+    wireless=getattr(port,'wireless',False)
+    radio_request=None
     probe=None
     update=None
     confirmed=None
@@ -205,6 +207,8 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                         pending=cue
                 msg=frame(platform,stats,seq);msg['ptt']=pending
                 if update:
+                    if update.startswith("pair="):
+                        radio_request=(seq,update[5:])
                     msg['pref']=update
                     update=None
                 elif wx.payload and week!=wx.payload:wx.attach(msg)
@@ -230,6 +234,9 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                     elif 'wx7' in msg and (' wx='+msg['wx7'].split(',')[1]+' ').encode() in line and confirmed:
                         week=msg['wx7']
                         if BUNDLED:print('Forecast saved',flush=True)
+                    if wireless:
+                        print('Radio connected',flush=True)
+                        continue
                     if BUNDLED:
                         parts=dict(part.split(b"=",1) for part in line.split() if b"=" in part)
                         bat=parts.get(b"bat",b"-1")
@@ -248,6 +255,13 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                     fields=line.split()
                     if len(fields)==18 and fields[1]==confirmed and all(x.lstrip(b'-').isdigit() for x in fields[2:-1]):
                         confirmed=None
+                        if radio_request and radio_request[0]==seq:
+                            if fields[2]==b'1':
+                                CONFIG.mkdir(mode=0o700,parents=True,exist_ok=True)
+                                binding=CONFIG/(platform+'.radio')
+                                if radio_request[1]=='off':binding.unlink(missing_ok=True)
+                                else:binding.write_text(radio_request[1])
+                            radio_request=None
                         if fields[-2]==b'3':
                             cfg=location(fields[-1].decode('ascii','replace'))
                             if not cfg:continue
@@ -262,7 +276,7 @@ def listen(port,platform,speech,read_stats,wx,chime=False,native=False,review_sl
                 if line==b'NATIVE_CAP':
                     capable=True
                 if line==b'PTT_BEGIN':
-                    close_target();record=Audio();timeout=now+32
+                    close_target();record=Audio();timeout=now+(55 if wireless else 32)
                     attempt=native and capable and platform=='codex'
                     capable=False
                     args=[str(HERE/'VoiceDraft')]+(['--native'] if attempt else [])+[platform]
@@ -367,6 +381,19 @@ def main():
             except (OSError,serial.SerialException) as ex:print('Bridge unavailable',type(ex).__name__,flush=True)
         else:
             print('Device missing' if not devices else 'Multiple devices',flush=True)
+            binding=CONFIG/(args.platform+'.radio')
+            if BUNDLED and not devices and binding.is_file() and not args.serial:
+                from radio_link import Radio
+                link=None
+                try:
+                    link=Radio(HERE.parents[1]/'MacOS/OrbitPal',binding.read_text().strip())
+                    link.wait()
+                    listen(link,args.platform,speech,stats,wx,args.chime,False,
+                           counter.waiting if args.platform=="codex" else hooks.waiting_slots)
+                except (OSError,ValueError) as ex:
+                    print('Radio disconnected',type(ex).__name__,flush=True)
+                finally:
+                    if link:link.close()
         time.sleep(2)
 if __name__=="__main__":
     if sys.argv[1:]==['--doctor']:
