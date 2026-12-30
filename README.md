@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/orbitpal-cover.png" width="100%" alt="OrbitPal · 抬眼看进度，按住说一句。Qoder Desktop 中文主屏、Codex 英文小屏与板载录音声波">
+<img src="docs/orbitpal-cover.png" width="100%" alt="OrbitPal · 抬眼看进度，按住说一句。Qoder Desktop 中文主屏、Codex 终端主题小屏与板载录音声波">
 
 **[下载 v1.1.0](https://github.com/BORGOD-CL/OrbitPal/releases/tag/v1.1.0)　·　[安装与回退](docs/INSTALL.md)　·　[交互指南](docs/FIELD.md)　·　[设计与架构](#design)　·　[运行模拟器](#start)**
 
@@ -51,7 +51,7 @@ v1.1 支持无线状态和按住说话，蓝牙默认关闭。[首次配对与 U
 
 | 今日概览 | 主页 | Agent 任务 | 日历与天气 |
 |:---:|:---:|:---:|:---:|
-| ![今天完成多少](docs/zh_today.png) | ![现在几点](docs/home.png) | ![几个任务在执行](docs/en_tasks.png) | ![天气与节日](docs/zh_week0.png) |
+| ![今天完成多少](docs/zh_today.png) | ![Codex 主题首页](docs/codex-home.png) | ![几个任务在执行](docs/en_tasks.png) | ![天气与节日](docs/zh_week0.png) |
 | 今天完成多少 | 现在什么状态 | 还有几个在跑 | 离下个节日多久 |
 
 左右滑动在四页间循环。主页上滑看消息，下滑进设置。轻点设置页底部按钮或从底部上滑返回。默认英文，支持中文。
