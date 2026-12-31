@@ -94,6 +94,8 @@ PATH="$PWD/.menu/bin:$PATH" bash mac/build.sh
 
 输出为 build/mac/OrbitPal.app。可通过 ORBITPAL_SIGN_IDENTITY 指定本机签名身份，脚本不执行公证。菜单版使用本地语音识别，不含 Whisper。USB 系统麦克风与菜单内固件升级不在此版本范围内。
 
+<a id="ble-pairing"></a>
+
 ## v1.1 蓝牙配对与回切
 
 1. 先用 USB 连接一台设备，确认 Mac 菜单选择的平台与固件一致。进入设置 → 通用 → Bluetooth，点「通过 USB 配对」。
